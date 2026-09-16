@@ -17,12 +17,10 @@ npm run dev
 
 Abre http://localhost:3000
 
-- Contratar: `/contratar/domicilio-tributario` (RUT chileno válido)
+- Contratar: `/contratar/domicilio-tributario` (RUT chileno válido, p. ej. `12.345.678-5`)
 - CRM: `/crm/login` — cualquier email y contraseña no vacíos
 - Datos: `localStorage` (se pueden borrar en DevTools)
 
 ## Qué no hay en esta etapa
 
 `app/api`, TypeORM, Auth.js, Transbank, firma electrónica, PDF.
-
-Ver `../plano/capas-tecnologicas.md`.
