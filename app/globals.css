@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+:root {
+  --eo-navy: #1b1e25;
+  --eo-navy-2: #232631;
+  --eo-accent: #fc5b3f;
+  --eo-accent-dark: #e0482e;
+  --eo-muted: #6b6f76;
+  --eo-heading: #1b1e25;
+  --eo-line: #e6e7ea;
+  --eo-soft: #f6f7f9;
+  --background: #ffffff;
+  --foreground: #1b1e25;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-navy: var(--eo-navy);
+  --color-navy-2: var(--eo-navy-2);
+  --color-accent: var(--eo-accent);
+  --color-accent-dark: var(--eo-accent-dark);
+  --color-muted: var(--eo-muted);
+  --color-heading: var(--eo-heading);
+  --color-line: var(--eo-line);
+  --color-soft: var(--eo-soft);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display), sans-serif;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+.bg-navy h1,
+.bg-navy h2,
+.bg-navy h3,
+.bg-navy h4,
+footer h3 {
+  color: #ffffff;
+}
+
+.btn-accent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--eo-accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.85rem 1.6rem;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  transition: background 0.2s ease;
+}
+
+.btn-accent:hover {
+  background: var(--eo-accent-dark);
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  color: #fff;
+  font-weight: 600;
+  padding: 0.8rem 1.55rem;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.btn-outline:hover {
+  background: #fff;
+  color: var(--eo-navy);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--eo-line);
+  padding: 0.75rem 0.9rem;
+  font-size: 0.95rem;
+  outline: none;
+  background: #fff;
+}
+
+.field:focus {
+  border-color: var(--eo-accent);
+}
