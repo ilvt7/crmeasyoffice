@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import type { Client } from "@/lib/mock/data";
 import { getClient } from "@/lib/mock/store";
 
-export default function FichaPage() {
-  const params = useParams<{ id: string }>();
+function FichaInner() {
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
   const [client, setClient] = useState<Client | undefined | null>(undefined);
 
   useEffect(() => {
-    setClient(getClient(params.id) ?? null);
-  }, [params.id]);
+    setClient(id ? getClient(id) ?? null : null);
+  }, [id]);
 
   if (client === undefined) return <p className="text-muted">Cargando…</p>;
   if (!client) {
@@ -27,7 +28,9 @@ export default function FichaPage() {
     <div>
       <p className="text-xs font-bold uppercase tracking-widest text-accent">{client.folio}</p>
       <h1 className="text-3xl font-extrabold">{client.legalName}</h1>
-      <p className="text-muted">{client.kind === "empresa" ? "Empresa" : "Persona natural"} · {client.status}</p>
+      <p className="text-muted">
+        {client.kind === "empresa" ? "Empresa" : "Persona natural"} · {client.status}
+      </p>
       <dl className="mt-8 grid gap-3 border border-line bg-white p-6 text-sm md:grid-cols-2">
         <Item k="RUT" v={client.rut} />
         <Item k="Email" v={client.email} />
@@ -44,6 +47,14 @@ export default function FichaPage() {
         ← Listado
       </Link>
     </div>
+  );
+}
+
+export default function FichaPage() {
+  return (
+    <Suspense fallback={<p className="text-muted">Cargando…</p>}>
+      <FichaInner />
+    </Suspense>
   );
 }
 

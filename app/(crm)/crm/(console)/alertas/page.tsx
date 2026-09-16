@@ -22,7 +22,7 @@ export default function AlertasPage() {
             <p className="text-xs font-bold uppercase text-accent">{a.daysBefore} días</p>
             <p className="font-semibold">{a.clientName}</p>
             <p className="text-sm text-muted">{a.message}</p>
-            <Link href={`/crm/clientes/${a.clientId}`} className="mt-2 inline-block text-sm font-bold text-accent">
+            <Link href={`/crm/clientes/ficha?id=${a.clientId}`} className="mt-2 inline-block text-sm font-bold text-accent">
               Abrir ficha
             </Link>
           </li>

@@ -56,7 +56,7 @@ export default function ClientesPage() {
             {filtered.map((c) => (
               <tr key={c.id} className="border-t border-line">
                 <td className="px-3 py-3">
-                  <Link className="font-semibold text-accent" href={`/crm/clientes/${c.id}`}>
+                  <Link className="font-semibold text-accent" href={`/crm/clientes/ficha?id=${c.id}`}>
                     {c.folio}
                   </Link>
                 </td>

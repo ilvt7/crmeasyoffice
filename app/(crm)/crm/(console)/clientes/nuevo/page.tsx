@@ -47,7 +47,7 @@ export default function NuevoClientePage() {
             owner: "Ejecutivo mock",
             status: "activo",
           });
-          router.push(`/crm/clientes/${created.id}`);
+          router.push(`/crm/clientes/ficha?id=${created.id}`);
         }}
       >
         <select className="field" value={kind} onChange={(e) => setKind(e.target.value as ClientKind)}>
