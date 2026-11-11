@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { HireDraft } from "@/lib/mock/data";
-import { PRODUCT } from "@/lib/mock/data";
-import { addClient, getDraft, formatClp } from "@/lib/mock/store";
+import { bankById, codigoContratacion, contratacionLabel, nombreLegible, PAYMENT_EMAIL } from "@/lib/easyoffice/catalog";
+import { amountOf, pinEmision, vigenciaTexto } from "@/lib/easyoffice/rules";
+import type { Enrolamiento } from "@/lib/mock/data";
+import { enroll, formatClp, getDraft, saveHireResult } from "@/lib/mock/store";
 
 export default function RevisarPage() {
   const router = useRouter();
-  const [draft, setDraft] = useState<HireDraft | null | undefined>(undefined);
+  const [draft, setDraft] = useState<Enrolamiento | null | undefined>(undefined);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setDraft(getDraft());
@@ -27,60 +29,87 @@ export default function RevisarPage() {
     );
   }
 
-  function confirm() {
-    if (!draft) return;
-    const start = new Date();
-    const end = new Date(start);
-    end.setMonth(end.getMonth() + PRODUCT.durationMonths);
-    addClient({
-      rut: draft.rut,
-      kind: draft.kind,
-      legalName: draft.legalName,
-      email: draft.email,
-      phone: draft.phone,
-      address: draft.address,
-      comuna: draft.comuna,
-      region: draft.region,
-      taxAddress: draft.taxAddress,
-      notes: draft.notes,
-      startAt: start.toISOString().slice(0, 10),
-      endAt: end.toISOString().slice(0, 10),
-      owner: "Cola web",
-      status: "activo",
-    });
-    router.push("/contratar/resultado");
+  const detalle: [string, string][] = [
+    ...(draft.incluyeServicio
+      ? draft.services
+          .filter((line) => line.name)
+          .map(
+            (line, index) =>
+              [
+                `Servicio ${index + 1}`,
+                `${nombreLegible(line.name)} · ${line.priceClp === null ? "sin precio" : formatClp(line.priceClp)} más IVA · ${line.cycle} · ${vigenciaTexto(line.name)}`,
+              ] as [string, string],
+          )
+      : []),
+    ...(draft.incluyeVehiculo
+      ? ([
+          ["Vehículo", `${draft.vehiculo.marca} ${draft.vehiculo.modelo} ${draft.vehiculo.patente}`],
+          ["Plazo del vehículo", draft.vehiculo.plazo],
+          ["Término del vehículo", draft.vehiculo.fechaTermino],
+          ["Renta del vehículo", draft.vehiculo.renta],
+        ] as [string, string][])
+      : []),
+    ...(draft.incluyeEstacionamiento
+      ? ([
+          ["Estacionamiento", `Nº ${draft.estacionamiento.numero}, piso ${draft.estacionamiento.piso}`],
+          ["Vigencia del estacionamiento", `${draft.estacionamiento.mesesVigencia} meses`],
+          ["Prórroga", `${draft.estacionamiento.mesesProrroga} meses`],
+          ["Renta del estacionamiento", draft.estacionamiento.renta],
+        ] as [string, string][])
+      : []),
+  ];
+  const rows: [string, string][] = [
+    ["Contratación", contratacionLabel(codigoContratacion(draft)) || "Sin contratación"],
+    ["Tipo de cliente", draft.kind === "empresa" ? "Empresa" : "Persona natural"],
+    [draft.kind === "persona_natural" ? "Nombre" : "Razón social", draft.legalName],
+    ["RUT", draft.rut],
+    ...(draft.kind === "empresa" ? ([["Representante", draft.representanteLegal || "-"]] as [string, string][]) : []),
+    ["Mail", draft.email],
+    ["Celular", draft.phone],
+    ["Fecha de emisión", pinEmision(draft).fechaInicio],
+    ["Vigencia de servicios", draft.incluyeServicio ? pinEmision(draft).duracion : "-"],
+    ["Banco", bankById(draft.bancoId).label],
+    ...detalle,
+  ];
+
+  async function confirm() {
+    setError("");
+    try {
+      const result = await enroll(draft!, {
+        origin: "web",
+        owner: "Cola web",
+        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
+      });
+      saveHireResult(result);
+      router.push("/contratar/resultado");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo registrar.");
+    }
   }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-14">
       <h1 className="text-3xl font-extrabold">Revisar y confirmar</h1>
       <p className="mt-2 text-muted">
-        Pago simulado: no se cobra. Se creará una ficha mock en el CRM ({formatClp(PRODUCT.priceClp)}).
+        Total {formatClp(amountOf(draft))}. La fecha de emisión es hoy y no se modifica desde aquí. La ficha queda
+        pendiente de pago hasta que Easy Office confirme la transferencia a {bankById(draft.bancoId).label}. Avise a{" "}
+        {PAYMENT_EMAIL}.
       </p>
       <dl className="mt-8 divide-y divide-line border border-line bg-white">
-        {Object.entries({
-          Tipo: draft.kind === "empresa" ? "Empresa" : "Persona natural",
-          RUT: draft.rut,
-          Nombre: draft.legalName,
-          Email: draft.email,
-          Teléfono: draft.phone,
-          Dirección: draft.address,
-          Comuna: draft.comuna,
-          Región: draft.region,
-          "Domicilio tributario": draft.taxAddress,
-        }).map(([k, v]) => (
-          <div key={k} className="grid grid-cols-3 gap-2 px-4 py-3 text-sm">
-            <dt className="font-semibold">{k}</dt>
-            <dd className="col-span-2 text-muted">{v}</dd>
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-3 gap-2 px-4 py-3 text-sm">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="col-span-2 text-muted">{value}</dd>
           </div>
         ))}
       </dl>
+      {error ? <p className="mt-4 text-sm text-accent">{error}</p> : null}
       <div className="mt-8 flex gap-4">
         <Link href="/contratar/domicilio-tributario" className="border border-navy px-5 py-3 text-sm font-bold uppercase tracking-wider">
           Editar
         </Link>
-        <button type="button" className="btn-accent" onClick={confirm}>
-          Simular pago y finalizar
+        <button type="button" className="btn-accent" onClick={() => void confirm()}>
+          Registrar solicitud
         </button>
       </div>
     </div>

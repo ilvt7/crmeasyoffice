@@ -1,37 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { HomeContact } from "@/components/home-contact";
 
 export default function ContactoPage() {
-  const [sent, setSent] = useState(false);
-
-  if (sent) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="text-3xl font-extrabold">Mensaje simulado</h1>
-        <p className="mt-3 text-muted">No se envió correo: este prototipo no tiene backend.</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-xl px-4 py-14">
-      <h1 className="text-3xl font-extrabold">Contacto</h1>
-      <p className="mt-2 text-muted">Formulario de demostración.</p>
-      <form
-        className="mt-8 grid gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSent(true);
-        }}
-      >
-        <input className="field" required placeholder="Nombre" />
-        <input className="field" required type="email" placeholder="Email" />
-        <textarea className="field min-h-28" required placeholder="Mensaje" />
-        <button className="btn-accent w-fit" type="submit">
-          Enviar
-        </button>
-      </form>
+    <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 lg:grid-cols-2">
+      <div>
+        <h1 className="text-4xl font-extrabold text-[#21b55a]">Contacto</h1>
+        <p className="mt-4 leading-7 text-muted">
+          Cuéntenos qué servicio necesita. También puede llamar al +56 2 2277 7781.
+        </p>
+        <p className="mt-4 text-sm leading-7 text-muted">
+          La Florida: Vicuña Mackenna Poniente 7255.
+          <br />
+          Valparaíso: Blanco 1215, oficina 405.
+        </p>
+      </div>
+      <HomeContact />
     </div>
   );
 }

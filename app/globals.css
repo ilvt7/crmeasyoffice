@@ -99,3 +99,17 @@ footer h3 {
 .field:focus {
   border-color: var(--eo-accent);
 }
+
+.site-public {
+  --eo-accent: #21b55a;
+  --eo-accent-dark: #189348;
+  --eo-mint: #eef8ef;
+  --eo-ink: #1c1f24;
+}
+
+.site-public .btn-accent {
+  border-radius: 4px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+}

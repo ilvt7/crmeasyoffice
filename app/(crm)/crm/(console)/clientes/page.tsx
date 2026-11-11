@@ -3,24 +3,26 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Client } from "@/lib/mock/data";
-import { getClients } from "@/lib/mock/store";
+import { loadClients } from "@/lib/mock/store";
 
 export default function ClientesPage() {
   const [q, setQ] = useState("");
   const [clients, setClients] = useState<Client[]>([]);
 
   useEffect(() => {
-    setClients(getClients());
-    const onStore = () => setClients(getClients());
-    window.addEventListener("eo-store", onStore);
-    return () => window.removeEventListener("eo-store", onStore);
+    const refresh = () => {
+      void loadClients().then(setClients);
+    };
+    refresh();
+    window.addEventListener("eo-store", refresh);
+    return () => window.removeEventListener("eo-store", refresh);
   }, []);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return clients;
     return clients.filter((c) =>
-      [c.rut, c.legalName, c.email, c.phone, c.folio].join(" ").toLowerCase().includes(t),
+      [c.rut, c.legalName, c.email, c.phone, c.folio, ...c.services.map((s) => s.name)].join(" ").toLowerCase().includes(t),
     );
   }, [clients, q]);
 
@@ -63,7 +65,7 @@ export default function ClientesPage() {
                 <td className="px-3 py-3">{c.rut}</td>
                 <td className="px-3 py-3">{c.legalName}</td>
                 <td className="px-3 py-3">{c.status.replace("_", " ")}</td>
-                <td className="px-3 py-3">{c.endAt}</td>
+                <td className="px-3 py-3">{c.vencimiento || c.endAt}</td>
               </tr>
             ))}
           </tbody>

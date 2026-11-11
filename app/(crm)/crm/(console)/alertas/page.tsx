@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AlertItem } from "@/lib/mock/data";
-import { getAlerts } from "@/lib/mock/store";
+import { loadAlerts } from "@/lib/mock/store";
 
 export default function AlertasPage() {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
 
   useEffect(() => {
-    setAlerts(getAlerts());
+    void loadAlerts().then(setAlerts);
   }, []);
 
   return (
     <div>
       <h1 className="text-3xl font-extrabold">Alertas de vencimiento</h1>
-      <p className="text-sm text-muted">Bandeja interna (60/30/15/7). Sin WhatsApp ni correo en etapa 1.</p>
+      <p className="text-sm text-muted">Bandeja interna: 60, 30, 15 y 7 días, más el aviso de término a 30 días.</p>
       <ul className="mt-6 space-y-3">
         {alerts.map((a) => (
           <li key={a.id} className="border border-line bg-white p-5">

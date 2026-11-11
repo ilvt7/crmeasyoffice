@@ -17,7 +17,7 @@ const body = Open_Sans({
 export const metadata: Metadata = {
   title: "Easy Office | Domicilio tributario y gestión de clientes",
   description:
-    "Prototipo etapa 1 de Easy Office: contratación de domicilio tributario y CRM interno (sin backend).",
+    "Easy Office: contratación de domicilio tributario, CRM y documentos del cliente.",
 };
 
 export default function RootLayout({

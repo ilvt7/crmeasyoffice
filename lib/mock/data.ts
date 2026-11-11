@@ -1,109 +1,163 @@
-export type ClientKind = "persona_natural" | "empresa";
+import { CATALOG, PRODUCT } from "../easyoffice/catalog";
+import { syncLegacy, threeServices } from "../easyoffice/rules";
+import type {
+  AcuerdoInput,
+  AlertItem,
+  ArriendoInput,
+  AuditEvent,
+  Client,
+  ClientKind,
+  DocumentStatus,
+  DocumentType,
+  Enrolamiento,
+  HireResult,
+  Operation,
+  ServiceLine,
+  SessionUser,
+  StoredDocument,
+} from "../easyoffice/types";
 
-export type Client = {
-  id: string;
-  folio: string;
-  rut: string;
-  kind: ClientKind;
-  legalName: string;
-  email: string;
-  phone: string;
-  address: string;
-  comuna: string;
-  region: string;
-  taxAddress: string;
-  startAt: string;
-  endAt: string;
-  owner: string;
-  notes: string;
-  status: "activo" | "por_vencer" | "vencido";
+export type {
+  AcuerdoInput,
+  AlertItem,
+  ArriendoInput,
+  AuditEvent,
+  Client,
+  ClientKind,
+  DocumentStatus,
+  DocumentType,
+  Enrolamiento,
+  HireResult,
+  Operation,
+  ServiceLine,
+  SessionUser,
+  StoredDocument,
 };
 
-export type AlertItem = {
-  id: string;
-  clientId: string;
-  clientName: string;
-  daysBefore: 60 | 30 | 15 | 7;
-  message: string;
-};
+export { PRODUCT };
 
-export type HireDraft = {
-  kind: ClientKind;
-  rut: string;
-  legalName: string;
-  email: string;
-  phone: string;
-  address: string;
-  comuna: string;
-  region: string;
-  taxAddress: string;
-  notes: string;
-};
+const domicilio = CATALOG[0];
 
-export const PRODUCT = {
-  code: "DOMICILIO_TRIBUTARIO",
-  name: "Domicilio Tributario",
-  priceClp: 180000,
-  durationMonths: 12,
-  blurb:
-    "Dirección comercial y tributaria para tu empresa o persona natural, con seguimiento de vencimiento.",
-};
+function demo(
+  partial: Omit<Client, "address" | "comuna" | "region" | "taxAddress" | "startAt" | "endAt" | "contratacion" | "arriendo">,
+): Client {
+  return syncLegacy({
+    ...partial,
+    contratacion: "servicio",
+    arriendo: null,
+    address: "",
+    comuna: "",
+    region: "",
+    taxAddress: "",
+    startAt: "",
+    endAt: "",
+  });
+}
 
 export const SEED_CLIENTS: Client[] = [
-  {
+  demo({
     id: "c1",
+    empresa: "EASY OFFICE",
     folio: "EO-1001",
-    rut: "76.543.210-5",
     kind: "empresa",
     legalName: "Andes SpA",
+    rut: "76.543.210-5",
+    representanteLegal: "Andrés Soto",
+    rutRepresentante: "12.345.678-5",
+    domicilioRepresentante: "Av. Providencia 1234",
+    comunaRepresentante: "Providencia",
+    regionRepresentante: "METROPOLITANA",
+    giro: "SERVICIOS",
     email: "contacto@andes.cl",
-    phone: "+56 9 8765 4321",
-    address: "Av. Providencia 1234",
-    comuna: "Providencia",
-    region: "Metropolitana",
-    taxAddress: "Av. Providencia 1234, of. 501",
-    startAt: "2026-01-15",
-    endAt: "2027-01-14",
-    owner: "María Soto",
+    phone: "987654321",
+    fechaEscritura: "2024-03-01",
+    sitioNotaria: "www.registrodeempresasysociedades.cl",
+    sucursalId: "la-florida",
+    sucursalDireccion: "VICUÑA MACKENNA PONIENTE #7255 OFICINA 707",
+    comunaSucursal: "LA FLORIDA",
+    regionSucursal: "METROPOLITANA",
+    rolPropiedad: "271-147",
+    fechaInicio: "2026-01-15",
+    duracion: "(12 MESES)",
+    vencimiento: "2027-01-14",
+    bancoId: "banco-estado",
+    services: threeServices([
+      { ...domicilio },
+      { name: "", priceClp: null, cycle: "", description: "" },
+      { name: "", priceClp: null, cycle: "", description: "" },
+    ]),
     notes: "Cliente piloto.",
+    owner: "María Soto",
     status: "activo",
-  },
-  {
+    active: true,
+    conflicts: [],
+  }),
+  demo({
     id: "c2",
+    empresa: "EASY OFFICE",
     folio: "EO-1002",
-    rut: "15.234.678-9",
     kind: "persona_natural",
     legalName: "Carlos Núñez",
+    rut: "15.234.678-9",
+    representanteLegal: "",
+    rutRepresentante: "",
+    domicilioRepresentante: "Los Aromos 88",
+    comunaRepresentante: "Ñuñoa",
+    regionRepresentante: "METROPOLITANA",
+    giro: "",
     email: "carlos.nunez@mail.cl",
-    phone: "+56 9 5123 8890",
-    address: "Los Aromos 88",
-    comuna: "Ñuñoa",
-    region: "Metropolitana",
-    taxAddress: "Los Aromos 88",
-    startAt: "2025-10-01",
-    endAt: "2026-09-30",
-    owner: "María Soto",
+    phone: "951238890",
+    fechaEscritura: "",
+    sitioNotaria: "",
+    sucursalId: "la-florida",
+    sucursalDireccion: "VICUÑA MACKENNA PONIENTE #7255 OFICINA 707",
+    comunaSucursal: "LA FLORIDA",
+    regionSucursal: "METROPOLITANA",
+    rolPropiedad: "271-147",
+    fechaInicio: "2025-10-01",
+    duracion: "(12 MESES)",
+    vencimiento: "2026-09-30",
+    bancoId: "banco-estado",
+    services: threeServices([{ ...domicilio }]),
     notes: "",
+    owner: "María Soto",
     status: "por_vencer",
-  },
-  {
+    active: true,
+    conflicts: [],
+  }),
+  demo({
     id: "c3",
+    empresa: "EASY OFFICE",
     folio: "EO-1003",
-    rut: "77.111.222-3",
     kind: "empresa",
     legalName: "Patagonia Retail Ltda.",
+    rut: "77.111.222-3",
+    representanteLegal: "Luis Pérez",
+    rutRepresentante: "14.144.266-K",
+    domicilioRepresentante: "Moneda 970",
+    comunaRepresentante: "Santiago",
+    regionRepresentante: "METROPOLITANA",
+    giro: "COMERCIO",
     email: "admin@patagoniaretail.cl",
-    phone: "+56 2 2345 6677",
-    address: "Moneda 970",
-    comuna: "Santiago",
-    region: "Metropolitana",
-    taxAddress: "Moneda 970, piso 8",
-    startAt: "2024-08-01",
-    endAt: "2025-07-31",
-    owner: "Luis Pérez",
+    phone: "223456677",
+    fechaEscritura: "2020-08-01",
+    sitioNotaria: "www.registrodeempresasysociedades.cl",
+    sucursalId: "valparaiso",
+    sucursalDireccion: "BLANCO N°1215 OFICINA 405",
+    comunaSucursal: "VALPARAÍSO",
+    regionSucursal: "VALPARAÍSO",
+    rolPropiedad: "",
+    fechaInicio: "2024-08-01",
+    duracion: "(12 MESES)",
+    vencimiento: "2025-07-31",
+    bancoId: "mercado-pago",
+    services: threeServices([{ ...domicilio }]),
     notes: "Pendiente renovación.",
+    owner: "Luis Pérez",
     status: "vencido",
-  },
+    active: true,
+    conflicts: [],
+  }),
 ];
 
 export const SEED_ALERTS: AlertItem[] = [
@@ -120,5 +174,44 @@ export const SEED_ALERTS: AlertItem[] = [
     clientName: "Patagonia Retail Ltda.",
     daysBefore: 7,
     message: "Servicio vencido — gestionar renovación",
+  },
+];
+
+export const SEED_OPERATIONS: Operation[] = [
+  {
+    id: "op-c1",
+    clientId: "c1",
+    origin: "crm",
+    status: "pagado",
+    amountClp: 59990,
+    bankId: "banco-estado",
+    reference: "seed:c1",
+    createdAt: "2026-01-15T12:00:00.000Z",
+    confirmedAt: "2026-01-15T12:00:00.000Z",
+    confirmedBy: "María Soto",
+  },
+  {
+    id: "op-c2",
+    clientId: "c2",
+    origin: "crm",
+    status: "pagado",
+    amountClp: 59990,
+    bankId: "banco-estado",
+    reference: "seed:c2",
+    createdAt: "2025-10-01T12:00:00.000Z",
+    confirmedAt: "2025-10-01T12:00:00.000Z",
+    confirmedBy: "María Soto",
+  },
+  {
+    id: "op-c3",
+    clientId: "c3",
+    origin: "crm",
+    status: "pagado",
+    amountClp: 59990,
+    bankId: "mercado-pago",
+    reference: "seed:c3",
+    createdAt: "2024-08-01T12:00:00.000Z",
+    confirmedAt: "2024-08-01T12:00:00.000Z",
+    confirmedBy: "Luis Pérez",
   },
 ];

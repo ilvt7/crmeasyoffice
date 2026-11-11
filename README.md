@@ -1,12 +1,11 @@
-# Easy Office — prototipo etapa 1
+# Easy Office — fase 2
 
-Sitio público + CRM mock. **Sin backend, Oracle ni integraciones.**
+Sitio público y CRM. Netlify sigue publicando el export estático (`out/`) y guarda los datos en el navegador. Con MySQL en Aiven, las mismas pantallas escriben en la base.
 
 - Repo: https://github.com/ilvt7/crmeasyoffice
 - Netlify: https://app.netlify.com/projects/crmeasyoffice/overview
-- Diseño: identidad inspirada en Buskey (no se copia el theme de Envato)
 
-## Local
+## Local (navegador)
 
 Requiere Node.js 22+.
 
@@ -17,10 +16,23 @@ npm run dev
 
 Abre http://localhost:3000
 
-- Contratar: `/contratar/domicilio-tributario` (RUT chileno válido, p. ej. `12.345.678-5`)
-- CRM: `/crm/login` — cualquier email y contraseña no vacíos
-- Datos: `localStorage` (se pueden borrar en DevTools)
+- Contratar: `/contratar/domicilio-tributario` (RUT válido, p. ej. `12.345.678-5`)
+- CRM sin la API: cualquier email y contraseña no vacíos
+- Datos: `localStorage`
 
-## Qué no hay en esta etapa
+## Local (MySQL en Aiven)
 
-`app/api`, TypeORM, Auth.js, Transbank, firma electrónica, PDF.
+Copia `.env.example` a `.env` y completa `DB_PASSWORD`. Descarga el certificado CA del servicio en la consola de Aiven y guárdalo como `ca.pem` (lo apunta `DB_SSL_CA`).
+
+```bash
+npm install
+npm run db:seed
+npm run server
+```
+
+La API queda en http://localhost:4000. En desarrollo el sitio la detecta sola. Usuarios de semilla:
+
+- `admin@easyoffice.cl` / `Admin-2026`
+- `maria.soto@easyoffice.cl` / `Ejecutivo-2026`
+
+`npm run alerts` lista vencimientos a 60, 30, 15 y 7 días, más el aviso de término a 30 días.

@@ -1,53 +1,56 @@
 import Link from "next/link";
+import { HomeContact } from "@/components/home-contact";
 import { PRODUCT } from "@/lib/mock/data";
 import { formatClp } from "@/lib/mock/store";
 
 const services = [
   { title: "Domicilio tributario", text: PRODUCT.blurb },
-  { title: "Gestión de vencimientos", text: "Alertas internas 60/30/15/7 días antes del término." },
-  { title: "Ficha única de cliente", text: "Un RUT, una ficha: web y ejecutivos en el mismo registro." },
-  { title: "Contratos y firma", text: "En etapas posteriores: pago en línea y firma electrónica." },
+  { title: "Gestión de vencimientos", text: "Alertas internas 60, 30, 15 y 7 días, más aviso de término a 30 días." },
+  { title: "Ficha única de cliente", text: "Un RUT, una ficha: la web y los ejecutivos escriben el mismo registro." },
+  { title: "Contratos", text: "Contrato de servicios, acuerdo de accionistas y arriendos, desde la ficha." },
 ];
 
 const faqs = [
   {
-    q: "¿Este sitio cobra de verdad?",
-    a: "No. El prototipo de etapa 1 simula la contratación. No hay pasarela de pago ni backend.",
+    q: "¿Este sitio cobra con tarjeta?",
+    a: "No. El pago es una transferencia a Banco Estado o Mercado Pago. El cliente avisa a pagos@easyoffice.cl y un ejecutivo confirma el abono.",
   },
   {
-    q: "¿Qué servicio está disponible?",
-    a: "Solo Domicilio Tributario, como piloto. Otros documentos se incorporan después.",
+    q: "¿Qué se puede contratar aquí?",
+    a: "En el mismo formulario se elige un servicio con precio de catálogo o un arriendo de vehículo o de estacionamiento. El CRM genera el documento que corresponde a esa elección.",
   },
   {
     q: "¿Cómo entra un ejecutivo?",
-    a: "Usa Acceso CRM. Cualquier email y clave no vacíos abren la sesión mock.",
+    a: "Usa Acceso CRM. Con el servidor de datos: admin@easyoffice.cl / Admin-2026 o maria.soto@easyoffice.cl / Ejecutivo-2026. Sin ese servidor, cualquier clave no vacía abre la copia local.",
   },
 ];
 
 export default function HomePage() {
   return (
     <>
-      <section className="relative overflow-hidden bg-navy px-4 py-24 text-white md:py-32">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(252,91,63,0.25),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(255,255,255,0.08),transparent_40%)]" />
-        <div className="relative mx-auto max-w-6xl">
-          <p className="text-sm font-bold uppercase tracking-[0.25em] text-accent">
-            Easy Office · Santiago
-          </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-extrabold leading-tight text-white md:text-6xl">
-            Domicilio tributario y gestión de clientes, en una sola plataforma.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg text-white/90">
-            Contrata en línea y deja la ficha lista para el CRM. Sin redigitar.
-            {` ${PRODUCT.name} desde ${formatClp(PRODUCT.priceClp)} / año.`}
-          </p>
-          <div className="mt-10 flex flex-wrap gap-4">
-            <Link href="/contratar/domicilio-tributario" className="btn-accent">
-              Contratar ahora
-            </Link>
-            <Link href="/servicios/domicilio-tributario" className="btn-outline">
-              Ver servicio
-            </Link>
+      <section className="bg-[#1c1f24] px-4 py-16 text-white md:py-20">
+        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1.2fr_0.8fr]">
+          <div>
+            <h1 className="max-w-xl text-4xl font-extrabold leading-tight text-white md:text-5xl">
+              Hemos creado y activado más de 5.000 emprendimientos exitosos.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-7 text-white/85">
+              En easy office, llevamos más de 15 años ayudando a las personas a hacer más fácil y eficiente la manera de
+              emprender. Conviértase, usted también, en un emprendedor exitoso e inicie actividad sin trabas ni tropiezos.
+            </p>
+            <p className="mt-4 text-white/80">
+              {PRODUCT.name} desde {formatClp(PRODUCT.priceClp)} al año, con pago por transferencia.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-4">
+              <Link href="/contacto" className="btn-accent">
+                ¿Reunámonos 30 minutos?
+              </Link>
+              <Link href="/contratar/domicilio-tributario" className="btn-outline">
+                Contratar
+              </Link>
+            </div>
           </div>
+          <HomeContact />
         </div>
       </section>
 
@@ -67,13 +70,14 @@ export default function HomePage() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">
               Quiénes somos
             </p>
-            <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
-              Welcome to Easy Office
-            </h2>
+            <h2 className="mt-3 text-3xl font-extrabold text-[#21b55a] md:text-4xl">Sobre nosotros</h2>
             <p className="mt-4 leading-7 text-muted">
-              Reemplazamos planillas y macros por un flujo único: el cliente
-              ingresa sus antecedentes, el ejecutivo ve la misma ficha y el
-              vencimiento genera alertas internas.
+              Easy Office es un centro de emprendimiento, red de oficinas equipadas y servicios digitales. La plataforma
+              provee servicios para la creación, activación y operación de emprendimientos.
+            </p>
+            <p className="mt-4 leading-7 text-muted">
+              El cliente ingresa sus antecedentes una vez. El ejecutivo ve la misma ficha y el vencimiento genera alertas
+              internas.
             </p>
             <ul className="mt-6 space-y-3 text-sm font-semibold">
               <li>— Atención profesional para domicilio tributario</li>
@@ -83,7 +87,7 @@ export default function HomePage() {
           <div className="bg-navy p-10 text-white">
             <p className="text-sm uppercase tracking-widest text-accent">Piloto</p>
             <p className="mt-3 text-3xl font-extrabold">{PRODUCT.name}</p>
-            <p className="mt-2 text-white/70">{formatClp(PRODUCT.priceClp)} · 12 meses</p>
+            <p className="mt-2 text-white/70">{formatClp(PRODUCT.priceClp)} · 12 meses · transferencia</p>
             <Link href="/contratar/domicilio-tributario" className="btn-accent mt-8">
               Ir a contratar
             </Link>

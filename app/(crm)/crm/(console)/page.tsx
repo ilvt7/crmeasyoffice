@@ -2,35 +2,30 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getAlerts, getClients } from "@/lib/mock/store";
-import type { Client } from "@/lib/mock/data";
+import { formatClp, loadDashboard } from "@/lib/mock/store";
 
 export default function DashboardPage() {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [alerts, setAlerts] = useState(0);
+  const [cards, setCards] = useState<{ label: string; value: string | number }[]>([]);
 
   useEffect(() => {
-    setClients(getClients());
-    setAlerts(getAlerts().length);
+    void loadDashboard().then((data) => {
+      setCards([
+        { label: "Clientes", value: data.clients },
+        { label: "Servicios activos", value: data.activos },
+        { label: "Por vencer", value: data.porVencer },
+        { label: "Vencidos", value: data.vencidos },
+        { label: "Alertas abiertas", value: data.alerts },
+        { label: "Ventas confirmadas", value: formatClp(data.ventas) },
+      ]);
+    });
   }, []);
-
-  const activos = clients.filter((c) => c.status === "activo").length;
-  const vencer = clients.filter((c) => c.status === "por_vencer").length;
-  const vencidos = clients.filter((c) => c.status === "vencido").length;
-
-  const cards = [
-    { label: "Clientes", value: clients.length },
-    { label: "Servicios activos", value: activos },
-    { label: "Por vencer", value: vencer },
-    { label: "Vencidos", value: vencidos },
-    { label: "Alertas abiertas", value: alerts },
-    { label: "Ventas (mock)", value: "—" },
-  ];
 
   return (
     <div>
       <h1 className="text-3xl font-extrabold">Dashboard</h1>
-      <p className="mt-1 text-sm text-muted">Indicadores de demostración. No hay conciliación de pagos ni SII.</p>
+      <p className="mt-1 text-sm text-muted">
+        Ventas = transferencias confirmadas. No es información del SII.
+      </p>
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((c) => (
           <article key={c.label} className="border border-line bg-white p-6">
