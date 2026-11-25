@@ -86,7 +86,11 @@ export function SiteFooter() {
           </ul>
         </div>
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-wider text-white">Contacto</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+            <Link href="/contacto" className="hover:text-[#21b55a]">
+              Contacto
+            </Link>
+          </h3>
           <p className="mt-3 text-sm leading-7">
             +56 2 2277 7781
             <br />

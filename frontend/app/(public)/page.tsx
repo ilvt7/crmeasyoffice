@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { HomeContact } from "@/components/home-contact";
 import { PRODUCT } from "@easyoffice/domain";
 import { formatClp } from "@/lib/mock/store";
 
@@ -29,28 +28,25 @@ export default function HomePage() {
   return (
     <>
       <section className="bg-[#1c1f24] px-4 py-16 text-white md:py-20">
-        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <h1 className="max-w-xl text-4xl font-extrabold leading-tight text-white md:text-5xl">
-              Hemos creado y activado más de 5.000 emprendimientos exitosos.
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-white/85">
-              En easy office, llevamos más de 15 años ayudando a las personas a hacer más fácil y eficiente la manera de
-              emprender. Conviértase, usted también, en un emprendedor exitoso e inicie actividad sin trabas ni tropiezos.
-            </p>
-            <p className="mt-4 text-white/80">
-              {PRODUCT.name} desde {formatClp(PRODUCT.priceClp)} al año, con pago por transferencia.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/contacto" className="btn-accent">
-                ¿Reunámonos 30 minutos?
-              </Link>
-              <Link href="/contratar/domicilio-tributario" className="btn-outline">
-                Contratar
-              </Link>
-            </div>
+        <div className="mx-auto max-w-6xl">
+          <h1 className="max-w-xl text-4xl font-extrabold leading-tight text-white md:text-5xl">
+            Hemos creado y activado más de 5.000 emprendimientos exitosos.
+          </h1>
+          <p className="mt-6 max-w-xl text-base leading-7 text-white/85">
+            En easy office, llevamos más de 15 años ayudando a las personas a hacer más fácil y eficiente la manera de
+            emprender. Conviértase, usted también, en un emprendedor exitoso e inicie actividad sin trabas ni tropiezos.
+          </p>
+          <p className="mt-4 text-white/80">
+            {PRODUCT.name} desde {formatClp(PRODUCT.priceClp)} al año, con pago por transferencia.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-4">
+            <Link href="/contacto" className="btn-accent">
+              ¿Reunámonos 30 minutos?
+            </Link>
+            <Link href="/contratar/domicilio-tributario" className="btn-outline">
+              Contratar
+            </Link>
           </div>
-          <HomeContact />
         </div>
       </section>
 
