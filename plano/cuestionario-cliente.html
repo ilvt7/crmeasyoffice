@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Easy Office — Cuestionario de insumos · Etapas 2–6</title>
+  <style>
+    :root {
+      --navy: #1b1e25;
+      --navy-2: #232631;
+      --accent: #fc5b3f;
+      --muted: #6b6f76;
+      --line: #e6e7ea;
+      --soft: #f6f7f9;
+      --ink: #1b1e25;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.45;
+      background: #fff;
+    }
+    @page {
+      size: A4;
+      margin: 14mm 13mm 16mm 13mm;
+    }
+    @page :first {
+      margin: 0;
+    }
+    .cover {
+      page-break-after: always;
+      min-height: 297mm;
+      display: flex;
+      flex-direction: column;
+      background: var(--navy);
+      color: #fff;
+      padding: 28mm 22mm 22mm;
+    }
+    .cover-kicker {
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      font-size: 8.5pt;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .cover h1 {
+      font-size: 28pt;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin: 18px 0 10px;
+      font-weight: 700;
+    }
+    .cover .sub {
+      font-size: 13pt;
+      color: #cfd1d6;
+      max-width: 140mm;
+      margin: 0 0 28px;
+    }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 24px;
+      margin-top: auto;
+      border-top: 1px solid rgba(255,255,255,.18);
+      padding-top: 18px;
+      font-size: 9.5pt;
+    }
+    .cover-meta span {
+      display: block;
+      color: #9aa0aa;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 7.5pt;
+      margin-bottom: 3px;
+    }
+    .accent-bar {
+      width: 42px;
+      height: 4px;
+      background: var(--accent);
+      margin: 14px 0 18px;
+    }
+    h2 {
+      font-size: 14pt;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+      page-break-after: avoid;
+    }
+    h2 .sec {
+      color: var(--accent);
+      margin-right: 6px;
+    }
+    h3 {
+      font-size: 10.5pt;
+      margin: 0 0 4px;
+      color: var(--navy);
+    }
+    p { margin: 0 0 8px; }
+    .lede {
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .chip {
+      display: inline-block;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      color: var(--navy);
+      font-size: 8pt;
+      padding: 2px 7px;
+      margin: 0 4px 4px 0;
+      letter-spacing: 0.02em;
+    }
+    .chip.hot {
+      background: #fff3f0;
+      border-color: #f7c4ba;
+      color: #c43a24;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .card {
+      border: 1px solid var(--line);
+      background: var(--soft);
+      padding: 10px 12px;
+    }
+    .card strong { display: block; font-size: 9pt; margin-bottom: 4px; }
+    .card span { color: var(--muted); font-size: 9pt; }
+    .note {
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      background: #fff8f6;
+      margin: 10px 0 16px;
+      page-break-inside: avoid;
+    }
+    .q {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 0 10px;
+      page-break-inside: avoid;
+    }
+    .q-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 3px;
+    }
+    .q-id {
+      font-weight: 700;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+    .q-title { font-weight: 700; }
+    .q-meta {
+      color: var(--muted);
+      font-size: 8pt;
+      white-space: nowrap;
+    }
+    .q p { margin: 0 0 6px; }
+    .opts {
+      color: var(--navy-2);
+      font-size: 9.5pt;
+      margin: 0 0 6px 0;
+    }
+    .opts span { margin-right: 14px; white-space: nowrap; }
+    .box {
+      border: 1px solid var(--line);
+      min-height: 22px;
+      background: #fff;
+      padding: 4px 8px;
+      color: #b0b4bb;
+      font-size: 8.5pt;
+    }
+    .box.lg { min-height: 38px; }
+    .box.xl { min-height: 52px; }
+    .inline-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      margin-top: 4px;
+    }
+    .inline-fields.three { grid-template-columns: 1fr 1fr 1fr; }
+    .field-label {
+      font-size: 8pt;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      margin: 8px 0 12px;
+    }
+    th {
+      text-align: left;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 600;
+      padding: 6px 8px;
+    }
+    td {
+      border: 1px solid var(--line);
+      padding: 7px 8px;
+      vertical-align: top;
+      min-height: 22px;
+    }
+    td.check { width: 28mm; color: var(--muted); font-size: 8.5pt; }
+    .section { margin-bottom: 8px; }
+    .section-intro { font-size: 9.5pt; color: var(--muted); margin-bottom: 6px; }
+    ol.howto { margin: 6px 0 12px 18px; padding: 0; }
+    ol.howto li { margin-bottom: 4px; }
+    .flow {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0 14px;
+    }
+    .flow i {
+      font-style: normal;
+      background: var(--navy);
+      color: #fff;
+      padding: 5px 9px;
+      font-size: 8pt;
+      letter-spacing: 0.02em;
+    }
+    .flow em {
+      font-style: normal;
+      color: var(--accent);
+      align-self: center;
+      font-weight: 700;
+    }
+    .sign {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-top: 18px;
+      page-break-inside: avoid;
+    }
+    .sign .line {
+      border-top: 1px solid var(--navy);
+      padding-top: 6px;
+      font-size: 8.5pt;
+      color: var(--muted);
+    }
+    .footer-note {
+      margin-top: 16px;
+      font-size: 8.5pt;
+      color: var(--muted);
+    }
+    .out {
+      font-size: 9pt;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div class="cover-kicker">Confidencial · Uso interno del cliente</div>
+    <div class="accent-bar"></div>
+    <h1>Cuestionario de insumos<br>Easy Office</h1>
+    <p class="sub">Validación para implementar el piloto CRM + e-commerce de Domicilio Tributario (etapas 2 a 6) sobre hechos, no sobre supuestos.</p>
+    <div class="cover-meta">
+      <div><span>Cliente</span>Easy Office</div>
+      <div><span>Proyecto</span>CRM + sitio de contratación</div>
+      <div><span>Alcance</span>Piloto Domicilio Tributario</div>
+      <div><span>Fecha</span>Septiembre 2026</div>
+      <div><span>Destinatarios</span>Dueños, administración y operación</div>
+      <div><span>Devolución</span>Este PDF marcado + archivos adjuntos</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Propósito</h2>
+    <p>El prototipo (etapa 1) ya está en marcha con un diccionario hipotético, ficha persona natural / empresa y precio de referencia <strong>$180.000 CLP</strong>. Las siguientes etapas congelan base de datos, ficha, pagos, contrato y firma. Este cuestionario cierra esas decisiones.</p>
+    <p class="out">Fuera de este piloto: WhatsApp, sucursales, declaraciones juradas como producto, facturación SII, constructor de formularios y área de cliente con login.</p>
+
+    <h2 style="margin-top:16px">Cómo responder</h2>
+    <ol class="howto">
+      <li>Marque las opciones con un círculo o una cruz. Si no aplica, escriba <strong>N/A</strong>.</li>
+      <li>Si aún no tiene la respuesta, escriba <strong>pendiente</strong> y una fecha. No deje espacios en blanco.</li>
+      <li>Donde se pida archivo, adjúntelo al correo (Excel, Word, PDF, logo).</li>
+      <li>La sección <strong>J</strong> es la vía más rápida: confirme o rechace los supuestos actuales.</li>
+    </ol>
+
+    <div class="grid-3">
+      <div class="card"><strong>A + B + C + G</strong><span>Congelan modelo y CRM (etapas 2–4).</span></div>
+      <div class="card"><strong>D + E + F</strong><span>Congelan checkout, PDF y firma (etapas 5–6).</span></div>
+      <div class="card"><strong>H + I</strong><span>Demo, hosting y textos del sitio (pueden llegar después).</span></div>
+    </div>
+    <div class="note"><strong>Crítico:</strong> A.1 a A.6 no son opcionales. Sin Excel, campos, contrato, marca, precio y usuarios, el modelo y la interfaz se rehacen.</div>
+
+    <p class="section-intro">Dependencia de etapas</p>
+    <div class="flow">
+      <i>Insumos y ficha</i><em>→</em>
+      <i>2 Oracle</i><em>→</em>
+      <i>3 Dominio</i><em>→</em>
+      <i>4 CRM</i><em>→</em>
+      <i>5 Pago</i><em>→</em>
+      <i>6 PDF y firma</i>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">A.</span> Adjuntos obligatorios</h2>
+    <p class="section-intro">Desbloquea la etapa 2 y es la base de las etapas 3 a 6.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.1</span> <span class="q-title">Excel actual de clientes</span></div><div class="q-meta">Archivo · Etapa 2</div></div>
+      <p>Adjunte la planilla Excel vigente, con macros si existen, y una nota de qué hace cada macro (validaciones, folio, reportes).</p>
+      <div class="opts"><span>☐ Adjunto</span><span>☐ No hay macros</span><span>☐ Pendiente</span></div>
+      <div class="box lg">Notas / nombre del archivo</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.2</span> <span class="q-title">Listado definitivo de campos de ficha (~30)</span></div><div class="q-meta">Archivo o tabla · Etapa 2</div></div>
+      <p>Por cada campo: nombre, obligatorio sí/no, ejemplo, y si aplica a persona natural, empresa o ambos.</p>
+      <div class="opts"><span>☐ Adjunto</span><span>☐ Pendiente</span></div>
+      <div class="box">Nombre del archivo</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.3</span> <span class="q-title">Contrato vigente de domicilio tributario</span></div><div class="q-meta">Word o PDF · Etapas 2 y 6</div></div>
+      <p>Adjunte el contrato que usan hoy.</p>
+      <div class="opts"><span>☐ Adjunto</span><span>☐ Pendiente</span></div>
+      <div class="box">Nombre del archivo</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.4</span> <span class="q-title">Marca y textos legales</span></div><div class="q-meta">Archivo + texto · Etapa 5</div></div>
+      <p>Logo en alta, colores/tipografía si hay marca, y textos legales del sitio (quiénes somos, contacto, disclaimers).</p>
+      <div class="opts"><span>☐ Logo</span><span>☐ Manual de marca</span><span>☐ Textos legales</span><span>☐ Pendiente</span></div>
+      <div class="box">Notas</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.5</span> <span class="q-title">Precio vigente</span></div><div class="q-meta">Número · Etapas 2 y 5</div></div>
+      <p>Precio del domicilio tributario en CLP. El prototipo usa $180.000 como cifra hipotética.</p>
+      <div class="inline-fields">
+        <div><div class="field-label">Precio CLP</div><div class="box">$</div></div>
+        <div><div class="field-label">IVA</div><div class="opts" style="margin:6px 0 0"><span>☐ Incluye IVA</span><span>☐ Neto</span><span>☐ N/A</span></div></div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.6</span> <span class="q-title">Usuarios iniciales</span></div><div class="q-meta">Tabla · Etapas 2 y 4</div></div>
+      <p>Usuarios reales de arranque. Roles: admin o ejecutivo.</p>
+      <table>
+        <thead><tr><th>Nombre</th><th>Email</th><th style="width:28mm">Rol</th></tr></thead>
+        <tbody>
+          <tr><td>&nbsp;</td><td></td><td></td></tr>
+          <tr><td>&nbsp;</td><td></td><td></td></tr>
+          <tr><td>&nbsp;</td><td></td><td></td></tr>
+          <tr><td>&nbsp;</td><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.7</span> <span class="q-title">Plataforma de firma electrónica</span></div><div class="q-meta">Texto · Etapa 6</div></div>
+      <p>Nombre, API o contacto, y si el contrato admite firma desasistida.</p>
+      <div class="inline-fields">
+        <div><div class="field-label">Plataforma</div><div class="box"></div></div>
+        <div><div class="field-label">API / contacto</div><div class="box"></div></div>
+      </div>
+      <div class="opts" style="margin-top:6px"><span>Desasistida:</span><span>☐ Confirmo</span><span>☐ Rechazo</span><span>☐ N/A</span><span>☐ Pendiente</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.8</span> <span class="q-title">Pasarela de pago</span></div><div class="q-meta">Opción · Etapa 5</div></div>
+      <p>Proveedor, cuenta, sandbox y comisiones.</p>
+      <div class="opts"><span>☐ Transbank</span><span>☐ Mercado Pago</span><span>☐ Otra:</span></div>
+      <div class="inline-fields three">
+        <div><div class="field-label">Cuenta contratada</div><div class="opts"><span>☐ Sí</span><span>☐ No</span></div></div>
+        <div><div class="field-label">Sandbox</div><div class="opts"><span>☐ Sí</span><span>☐ No</span></div></div>
+        <div><div class="field-label">Comisiones</div><div class="box"></div></div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.9</span> <span class="q-title">Oracle</span></div><div class="q-meta">Opción · Etapa 2</div></div>
+      <p>¿Dónde corre la base para la demo y producción?</p>
+      <div class="opts"><span>☐ Instancia corporativa</span><span>☐ Autonomous OCI</span><span>☐ Free solo demo</span><span>☐ Otra:</span></div>
+      <div class="box">Detalle</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">A.10</span> <span class="q-title">Ejemplos reales anonimizados</span></div><div class="q-meta">Archivo · Etapas 2 y 6</div></div>
+      <p>Una ficha completa (datos ficticios o anonimizados) y un contrato ya emitido, para calzar campos y cláusulas.</p>
+      <div class="opts"><span>☐ Ficha ejemplo</span><span>☐ Contrato emitido</span><span>☐ Pendiente</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">B.</span> Identidad del cliente y duplicados</h2>
+    <p class="section-intro">Desbloquea las etapas 2 a 4.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">B.11</span> <span class="q-title">Identificador único</span></div><div class="q-meta">Sí/no · Etapa 2</div></div>
+      <p>¿El identificador único es siempre el RUT? ¿Hay clientes sin RUT o con RUT provisorio?</p>
+      <div class="opts"><span>☐ Siempre RUT</span><span>☐ Hay casos sin RUT / provisorio</span></div>
+      <div class="box">Detalle</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">B.12</span> <span class="q-title">Un RUT, una ficha</span></div><div class="q-meta">Sí/no · Etapa 2</div></div>
+      <p>¿Un RUT puede tener más de una ficha (sucursal, cónyuge, holding)?</p>
+      <div class="opts"><span>☐ Una ficha por RUT</span><span>☐ Puede haber más de una</span></div>
+      <div class="box">Detalle</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">B.13</span> <span class="q-title">Persona natural vs empresa</span></div><div class="q-meta">Sí/no · Etapa 2</div></div>
+      <p>¿Contratan ambos tipos? Si sí, datos extras (representante, giro, nombre de fantasía).</p>
+      <div class="opts"><span>☐ Solo persona natural</span><span>☐ Solo empresa</span><span>☐ Ambos</span></div>
+      <div class="box lg">Datos extras por tipo</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">B.14</span> <span class="q-title">Conflicto web vs CRM</span></div><div class="q-meta">Opción · Etapas 3–4</div></div>
+      <p>Si el cliente ya existe y compra por la web con datos distintos:</p>
+      <div class="opts">
+        <span>☐ 1. Rellenar solo vacíos</span>
+        <span>☐ 2. Pisar con datos web</span>
+        <span>☐ 3. El ejecutivo decide campo a campo</span>
+      </div>
+      <p class="out">Diseño actual: no pisar; conflictos visibles en la ficha.</p>
+      <div class="box">Otra / notas</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">B.15</span> <span class="q-title">Folio</span></div><div class="q-meta">Texto · Etapas 2 y 4</div></div>
+      <p>¿Lo asigna una macro? ¿Formato (prefijo, correlativo, año)? ¿Debe coincidir con el Excel histórico?</p>
+      <div class="box lg">Formato y regla</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">C.</span> Servicio piloto: Domicilio Tributario</h2>
+    <p class="section-intro">Desbloquea las etapas 2 y 5.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.16</span> <span class="q-title">Duración</span></div><div class="q-meta">Opción · Etapa 2</div></div>
+      <p>¿La vigencia es siempre 12 meses? ¿Hay plazos de 6 o 24?</p>
+      <div class="opts"><span>☐ Solo 12</span><span>☐ También 6</span><span>☐ También 24</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.17</span> <span class="q-title">Fecha de inicio</span></div><div class="q-meta">Opción · Etapas 3–5</div></div>
+      <p>¿Cuándo empieza el servicio?</p>
+      <div class="opts"><span>☐ Fecha del pago</span><span>☐ La elige el cliente</span><span>☐ La pone el ejecutivo</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.18</span> <span class="q-title">Dirección tributaria vs contacto</span></div><div class="q-meta">Sí/no · Etapa 2</div></div>
+      <p>¿La dirección tributaria contratada puede ser distinta de la de contacto?</p>
+      <div class="opts"><span>☐ Sí</span><span>☐ No</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.19</span> <span class="q-title">Qué incluye el servicio</span></div><div class="q-meta">Texto · Etapa 5</div></div>
+      <p>Dirección, recepción de correspondencia, uso en inicio de actividades, etc. Este texto va a la ficha pública.</p>
+      <div class="box xl"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.20</span> <span class="q-title">Precio diferenciado</span></div><div class="q-meta">Sí/no · Etapa 5</div></div>
+      <p>¿Hay descuentos, promociones o precios distintos persona vs empresa?</p>
+      <div class="opts"><span>☐ No</span><span>☐ Sí</span></div>
+      <div class="box">Detalle</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.21</span> <span class="q-title">Varios domicilios vigentes</span></div><div class="q-meta">Opción · Etapas 2–4</div></div>
+      <p>¿Un cliente puede tener varios domicilios tributarios vigentes a la vez?</p>
+      <div class="opts"><span>☐ Solo uno</span><span>☐ Varios</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.22</span> <span class="q-title">Renovación</span></div><div class="q-meta">Opción · Etapa 4</div></div>
+      <p>¿Nuevo período (historial intacto) o se extiende la misma fila? Diseño actual: nuevo período ligado al anterior.</p>
+      <div class="opts"><span>☐ Nuevo período</span><span>☐ Extender la misma fila</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">C.23</span> <span class="q-title">Alta solo en CRM (sin web)</span></div><div class="q-meta">Texto · Etapas 4–5</div></div>
+      <p>¿Cómo cobran hoy (transferencia, efectivo)? ¿El ejecutivo marca “pagado” a mano o el sistema asume cobrado al registrar?</p>
+      <div class="inline-fields">
+        <div><div class="field-label">Medio de cobro interno</div><div class="box"></div></div>
+        <div><div class="field-label">Registro de pago</div><div class="opts" style="margin-top:6px"><span>☐ Marca pagado a mano</span><span>☐ Se asume cobrado</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">D.</span> Flujo de operación y excepciones</h2>
+    <p class="section-intro">Desbloquea las etapas 3 a 6.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.24</span> <span class="q-title">Secuencia</span></div><div class="q-meta">Confirmo/rechazo · Etapa 3</div></div>
+      <p>Confirme: pagar → generar contrato → firmar → ficha lista. ¿Hoy ocurre algo en otro orden?</p>
+      <div class="opts"><span>☐ Confirmo</span><span>☐ Rechazo</span></div>
+      <div class="box">Si rechaza, el orden real es</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.25</span> <span class="q-title">Pago fallido</span></div><div class="q-meta">Opción · Etapa 5</div></div>
+      <p>Si el pago falla, ¿reintenta el mismo trámite o parte de cero?</p>
+      <div class="opts"><span>☐ Reintenta el mismo</span><span>☐ Parte de cero</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.26</span> <span class="q-title">Pago ok y firma fallida o rechazada</span></div><div class="q-meta">Sí/no · Etapas 5–6</div></div>
+      <p>Si ya pagó pero la firma falla o el cliente rechaza: ¿el servicio queda activo? ¿Hay reembolso?</p>
+      <div class="opts"><span>Servicio activo:</span><span>☐ Sí</span><span>☐ No</span><span style="margin-left:12px">Reembolso:</span><span>☐ Sí</span><span>☐ No</span><span>☐ Según caso</span></div>
+      <div class="box">Detalle</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.27</span> <span class="q-title">Anulación o devolución</span></div><div class="q-meta">Sí/no · Etapa 5</div></div>
+      <p>¿Hay anulación o devolución en los primeros N días? ¿Quién autoriza? (Diseño: solo admin, si existiera.)</p>
+      <div class="opts"><span>☐ No</span><span>☐ Sí</span></div>
+      <div class="inline-fields">
+        <div><div class="field-label">Plazo (días)</div><div class="box"></div></div>
+        <div><div class="field-label">Quién autoriza</div><div class="box"></div></div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.28</span> <span class="q-title">Timeout de pago</span></div><div class="q-meta">Número · Etapa 5</div></div>
+      <p>¿60 minutos está bien, u otro plazo (el de la pasarela)?</p>
+      <div class="opts"><span>☐ 60 minutos</span><span>☐ El de la pasarela</span><span>☐ Otro:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">D.29</span> <span class="q-title">Declaraciones juradas</span></div><div class="q-meta">Opción · Etapa 5</div></div>
+      <p>¿Las DJ de domicilio y de soltería se venden aparte en este piloto o quedan fuera? Hoy: fuera; solo el servicio.</p>
+      <div class="opts"><span>☐ Fuera del piloto</span><span>☐ Se venden aparte ahora</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">E.</span> Pagos y dashboard</h2>
+    <p class="section-intro">Desbloquea la etapa 5.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">E.30</span> <span class="q-title">Significado de “ventas”</span></div><div class="q-meta">Confirmo/rechazo · Etapa 5</div></div>
+      <p>¿“Ventas” = montos cobrados en la pasarela, sin boleta ni factura SII? Confirme que es aceptable en el piloto.</p>
+      <div class="opts"><span>☐ Confirmo</span><span>☐ Rechazo</span></div>
+      <div class="box">Si rechaza, qué deben mostrar</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">E.31</span> <span class="q-title">Cortes de ventas</span></div><div class="q-meta">Opción · Etapas 4–5</div></div>
+      <p>¿Ventas por ejecutivo, o solo total / por período?</p>
+      <div class="opts"><span>☐ Por ejecutivo</span><span>☐ Solo total y período</span><span>☐ Ambos</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">E.32</span> <span class="q-title">Precio sitio vs CRM</span></div><div class="q-meta">Opción · Etapa 5</div></div>
+      <p>¿El precio del sitio debe coincidir siempre con el cobrado, o el ejecutivo puede registrar otro monto?</p>
+      <div class="opts"><span>☐ Siempre el del sitio</span><span>☐ El ejecutivo puede registrar otro monto</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">E.33</span> <span class="q-title">Comprobante al cliente</span></div><div class="q-meta">Opción · Etapa 5</div></div>
+      <p>¿Email de comprobante en el piloto, o basta la pantalla de resultado?</p>
+      <div class="opts"><span>☐ Basta la pantalla</span><span>☐ Email obligatorio</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">F.</span> Contrato, PDF y firma</h2>
+    <p class="section-intro">Desbloquea la etapa 6.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.34</span> <span class="q-title">Formato de plantilla</span></div><div class="q-meta">Opción · Etapa 6</div></div>
+      <p>¿Word, PDF, o da igual HTML → PDF si el texto legal es el mismo?</p>
+      <div class="opts"><span>☐ Word</span><span>☐ PDF</span><span>☐ Da igual HTML→PDF</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.35</span> <span class="q-title">Placeholders obligatorios</span></div><div class="q-meta">Lista · Etapa 6</div></div>
+      <p>Además de nombre, RUT, dirección, comuna, fecha, precio y folio, ¿qué otros campos deben ir en el contrato?</p>
+      <div class="box xl"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.36</span> <span class="q-title">Firmantes</span></div><div class="q-meta">Texto · Etapa 6</div></div>
+      <p>¿Quién firma? ¿Solo el cliente o también Easy Office? ¿Cuántos firmantes?</p>
+      <div class="box lg"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.37</span> <span class="q-title">Tipo de firma</span></div><div class="q-meta">Opción · Etapa 6</div></div>
+      <p>¿Electrónica avanzada (Ley 19.799) o basta simple / desasistida para este contrato?</p>
+      <div class="opts"><span>☐ Avanzada Ley 19.799</span><span>☐ Simple</span><span>☐ Desasistida</span><span>☐ Aún no sabemos</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.38</span> <span class="q-title">Reintentos de PDF y firma</span></div><div class="q-meta">Confirmo/rechazo · Etapa 6</div></div>
+      <p>¿Solo el admin puede reenviar a firma o regenerar el PDF si falla? (Hoy: el ejecutivo no.)</p>
+      <div class="opts"><span>☐ Confirmo</span><span>☐ Rechazo</span></div>
+      <div class="box">Si rechaza, quién más</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">F.39</span> <span class="q-title">Edición de cláusulas en v1</span></div><div class="q-meta">Opción · Etapa 6</div></div>
+      <p>¿El admin edita cláusulas en el CRM, o los cambios son un archivo nuevo que el equipo versiona? Hoy: no se edita en la UI.</p>
+      <div class="opts"><span>☐ No se edita en UI (el equipo versiona)</span><span>☐ El admin edita en el CRM</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">G.</span> CRM diario, roles y alertas</h2>
+    <p class="section-intro">Desbloquea la etapa 4.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.40</span> <span class="q-title">Visibilidad del padrón</span></div><div class="q-meta">Opción · Etapa 4</div></div>
+      <p>¿Cada ejecutivo ve todo el padrón (como el Excel) o solo sus clientes asignados?</p>
+      <div class="opts"><span>☐ Todo el padrón</span><span>☐ Solo los asignados</span></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.41</span> <span class="q-title">Asignación en compra web</span></div><div class="q-meta">Texto · Etapas 4–5</div></div>
+      <p>¿Cómo se asigna el ejecutivo responsable cuando la compra entra por la web? Hoy: un ejecutivo por defecto, configurable.</p>
+      <div class="box lg"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.42</span> <span class="q-title">Umbrales de alerta</span></div><div class="q-meta">Sí/no · Etapa 4</div></div>
+      <p>Alertas a 60 / 30 / 15 / 7 días: ¿fijos o el admin puede cambiarlos? ¿Hay otros?</p>
+      <div class="opts"><span>Admin puede cambiarlos:</span><span>☐ Sí</span><span>☐ No</span></div>
+      <div class="box">Otros umbrales (días)</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.43</span> <span class="q-title">Alerta ignorada</span></div><div class="q-meta">Opción · Etapa 4</div></div>
+      <p>Si se ignora: ¿se escala, se repite, o queda en bandeja hasta marcarla hecha?</p>
+      <div class="opts"><span>☐ Queda en bandeja</span><span>☐ Se repite</span><span>☐ Se escala</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.44</span> <span class="q-title">Canal de alertas en el piloto</span></div><div class="q-meta">Confirmo/rechazo · Etapa 4</div></div>
+      <p>¿Solo bandeja interna del CRM (sin email ni WhatsApp)?</p>
+      <div class="opts"><span>☐ Confirmo</span><span>☐ Rechazo</span></div>
+      <div class="box">Si rechaza, qué canal</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.45</span> <span class="q-title">Qué auditar</span></div><div class="q-meta">Confirmo/rechazo · Etapa 4</div></div>
+      <p>Hoy se auditan altas y ediciones de ficha, servicio, pago, documento, usuarios y logins; no las búsquedas.</p>
+      <div class="opts"><span>☐ Confirmo que cubre un “cambio importante”</span><span>☐ Rechazo</span></div>
+      <div class="box">Falta auditar</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.46</span> <span class="q-title">Contraseña y 2FA</span></div><div class="q-meta">Texto · Etapa 4</div></div>
+      <p>Hoy: 8 o más caracteres, sin 2FA en el piloto.</p>
+      <div class="inline-fields">
+        <div><div class="field-label">Mínimo de caracteres</div><div class="box"></div></div>
+        <div><div class="field-label">2FA en el piloto</div><div class="opts" style="margin-top:6px"><span>☐ Sí</span><span>☐ No</span></div></div>
+      </div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">G.47</span> <span class="q-title">Descarga de PDF</span></div><div class="q-meta">Sí/no · Etapas 4 y 6</div></div>
+      <p>¿El ejecutivo puede descargar todos los PDF de la ficha?</p>
+      <div class="opts"><span>☐ Sí</span><span>☐ No</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">H.</span> Datos, hosting y corte con Excel</h2>
+    <p class="section-intro">Desbloquea demo / go-live. Si hay restricción de país, también la etapa 2.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">H.48</span> <span class="q-title">Ubicación de los datos</span></div><div class="q-meta">Opción · Demo</div></div>
+      <p>¿Los datos personales pueden estar fuera de Chile (demo académica) o exigen Chile / OCI?</p>
+      <div class="opts"><span>☐ Pueden estar fuera</span><span>☐ Solo Chile</span><span>☐ Solo OCI</span><span>☐ Otra:</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">H.49</span> <span class="q-title">Partir en cero</span></div><div class="q-meta">Confirmo/rechazo · Go-live</div></div>
+      <p>¿El piloto parte sin importar el Excel y el histórico queda en Excel de solo lectura hasta un import posterior?</p>
+      <div class="opts"><span>☐ Confirmo</span><span>☐ Rechazo</span></div>
+      <div class="box">Si rechaza, qué hay que importar al día 1</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">H.50</span> <span class="q-title">Limpieza para un import futuro</span></div><div class="q-meta">Texto · Posterior</div></div>
+      <p>Si hay import CSV más adelante, ¿quién limpia RUT duplicados y filas incompletas?</p>
+      <div class="opts"><span>☐ Easy Office</span><span>☐ El equipo de desarrollo</span><span>☐ Ambos</span></div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">H.51</span> <span class="q-title">Baja de cliente y retención</span></div><div class="q-meta">Confirmo/rechazo · Etapa 4</div></div>
+      <p>¿La baja la hace solo el admin, con motivo, sin borrar historial ni auditoría? ¿Hay plazo de retención?</p>
+      <div class="opts"><span>☐ Confirmo baja solo admin, sin borrar historial</span><span>☐ Rechazo</span></div>
+      <div class="box">Plazo de retención</div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">H.52</span> <span class="q-title">Uso operativo</span></div><div class="q-meta">Texto · Etapa 4</div></div>
+      <p>Horario de operación y si el CRM se usará en celular en terreno.</p>
+      <div class="inline-fields">
+        <div><div class="field-label">Horario</div><div class="box"></div></div>
+        <div><div class="field-label">Uso en celular</div><div class="opts" style="margin-top:6px"><span>☐ Sí</span><span>☐ No</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">I.</span> Marca y textos del sitio público</h2>
+    <p class="section-intro">Desbloquea textos de etapa 1 residual y etapa 5.</p>
+
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">I.53</span> <span class="q-title">Datos de contacto y pie de página</span></div><div class="q-meta">Texto · Etapa 5</div></div>
+      <div class="inline-fields">
+        <div><div class="field-label">Nombre comercial</div><div class="box"></div></div>
+        <div><div class="field-label">Slogan</div><div class="box"></div></div>
+        <div><div class="field-label">Teléfono</div><div class="box"></div></div>
+        <div><div class="field-label">Email</div><div class="box"></div></div>
+      </div>
+      <div class="field-label" style="margin-top:6px">Dirección</div>
+      <div class="box"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">I.54</span> <span class="q-title">Textos de la ficha de domicilio</span></div><div class="q-meta">Texto o archivo · Etapa 5</div></div>
+      <p>Beneficios, requisitos y condiciones para la página pública del servicio.</p>
+      <div class="opts"><span>☐ Adjunto</span><span>☐ Texto abajo</span></div>
+      <div class="box xl"></div>
+    </div>
+    <div class="q">
+      <div class="q-head"><div><span class="q-id">I.55</span> <span class="q-title">Otros servicios en el catálogo</span></div><div class="q-meta">Sí/no · Etapa 5</div></div>
+      <p>¿Hay más servicios que deban aparecer aunque aún no se puedan contratar?</p>
+      <div class="opts"><span>☐ No</span><span>☐ Sí, estos:</span></div>
+      <div class="box lg"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2><span class="sec">J.</span> Confirmar o rechazar supuestos actuales</h2>
+    <p class="section-intro">Marque confirmo o rechazo. Si rechaza, escriba el criterio correcto. Es más rápido que reescribir las secciones anteriores.</p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:12mm">#</th>
+          <th>Supuesto actual del diseño</th>
+          <th style="width:22mm">Confirmo</th>
+          <th style="width:22mm">Rechazo</th>
+          <th>Corrección</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>J.1</td><td>Un RUT = una ficha</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.2</td><td>Clientes persona natural y empresa</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.3</td><td>Vigencia por defecto = 12 meses</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.4</td><td>Renovación = nuevo período ligado al anterior</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.5</td><td>El ejecutivo ve todo el padrón; “responsable” solo filtra</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.6</td><td>“Ventas” = pagos confirmados; no es facturación SII</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.7</td><td>Alertas solo en bandeja del CRM (sin email ni WhatsApp)</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.8</td><td>En la demo, pago y firma pueden ser simulados (stub)</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.9</td><td>No hay área de cliente con login en el piloto</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.10</td><td>Fuera del piloto: SII, WhatsApp, sucursales, DJ como producto, constructor de formularios</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.11</td><td>Conflicto web vs ficha: no pisar datos del ejecutivo</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.12</td><td>No generar contrato ni alta de servicio hasta pago confirmado</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.13</td><td>Precio público hipotético $180.000 CLP hasta entregar el vigente</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.14</td><td>Admin no edita cláusulas legales en la UI de v1</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+        <tr><td>J.15</td><td>Zona horaria America/Santiago</td><td class="check">☐</td><td class="check">☐</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Listo para implementar</h2>
+    <table>
+      <thead>
+        <tr><th>Paquete</th><th>Bloques respondidos</th><th>Qué se congela</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Modelo y CRM</td><td>A + B + C + G (sobre todo A.1–A.6)</td><td>Esquema Oracle, ficha, producto, roles</td></tr>
+        <tr><td>Checkout y cierre</td><td>D + E + F (más A.7, A.8 y A.3)</td><td>Pago, excepciones, PDF, firma</td></tr>
+        <tr><td>Demo / marca</td><td>H + I</td><td>Hosting, corte Excel, textos del sitio</td></tr>
+      </tbody>
+    </table>
+    <p>Al devolver este PDF y los adjuntos, el equipo deja de tratar como hipotéticos los puntos confirmados.</p>
+
+    <div class="sign">
+      <div class="line">Nombre y cargo · Easy Office</div>
+      <div class="line">Firma</div>
+      <div class="line">Fecha</div>
+    </div>
+    <p class="footer-note">Easy Office · Cuestionario de insumos · Piloto Domicilio Tributario · Confidencial · Septiembre 2026</p>
+  </section>
+</body>
+</html>

@@ -1,36 +1,20 @@
 {
-  "name": "website",
-  "version": "0.1.0",
+  "name": "easyoffice",
   "private": true,
+  "workspaces": [
+    "packages/*",
+    "frontend",
+    "backend"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "db:up": "docker compose up -d",
-    "server": "tsx server/index.ts",
-    "db:seed": "tsx server/db/seed.ts",
-    "alerts": "tsx server/jobs/alerts.ts"
-  },
-  "dependencies": {
-    "mysql2": "^3.15.3",
-    "next": "16.3.5",
-    "nodemailer": "^10.6.1",
-    "pdf-lib": "^1.17.1",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "typeorm": "^1.1.2"
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:api": "npm run dev -w backend",
+    "dev:web": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "db:seed": "npm run db:seed -w backend",
+    "alerts": "npm run alerts -w backend"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/nodemailer": "^8.0.2",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.5",
-    "tailwindcss": "^4",
-    "tsx": "^4.23.15",
-    "typescript": "^5"
+    "concurrently": "^9.2.1"
   }
 }

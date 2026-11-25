@@ -1,0 +1,671 @@
+import {
+  amountOf,
+  amountOfClient,
+  bankById,
+  branchById,
+  catalogByName,
+  clientFromEnrolamiento,
+  computeAlerts,
+  emptyEstacionamiento,
+  emptyVehiculo,
+  mergeClient,
+  nextFolio,
+  nombreDeResponsable,
+  normalizeRut,
+  pinEmision,
+  responsableEmail,
+  sameRut,
+  SEED_ALERTS,
+  SEED_CLIENTS,
+  SEED_OPERATIONS,
+  STAFF,
+  statusFromVencimiento,
+  syncLegacy,
+  threeServices,
+  type ArriendoGuardado,
+  type AuditEvent,
+  type Client,
+  type Enrolamiento,
+  type EstacionamientoGuardado,
+  type HireResult,
+  type Operation,
+  type SessionUser,
+  type StoredDocument,
+  type VehiculoGuardado,
+} from "@easyoffice/domain";
+
+const CLIENTS_KEY = "eo-proto-clients-v2";
+const LEGACY_CLIENTS_KEY = "eo-proto-clients";
+const OPS_KEY = "eo-proto-operations";
+const AUDIT_KEY = "eo-proto-audit";
+const DOCS_KEY = "eo-proto-docs";
+const SESSION_KEY = "eo-proto-session";
+const DRAFT_KEY = "eo-proto-hire-draft";
+const RESULT_KEY = "eo-proto-hire-result";
+
+export type Session = SessionUser;
+
+function canUseStorage() {
+  return typeof window !== "undefined";
+}
+
+function uid(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  if (!canUseStorage()) return fallback;
+  const raw = localStorage.getItem(key);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  if (!canUseStorage()) return;
+  localStorage.setItem(key, JSON.stringify(value));
+  window.dispatchEvent(new Event("eo-store"));
+}
+
+function arriendoDesde(value: ArriendoGuardado | { tipo?: string } | null | undefined): ArriendoGuardado | null {
+  if (!value) return null;
+  if ("tipo" in value && value.tipo === "arriendo_vehiculo") {
+    return { vehiculo: value as VehiculoGuardado, estacionamiento: null };
+  }
+  if ("tipo" in value && value.tipo === "arriendo_estacionamiento") {
+    return { vehiculo: null, estacionamiento: value as EstacionamientoGuardado };
+  }
+  const guardado = value as ArriendoGuardado;
+  if (!guardado.vehiculo && !guardado.estacionamiento) return null;
+  return { vehiculo: guardado.vehiculo ?? null, estacionamiento: guardado.estacionamiento ?? null };
+}
+
+export function hydrateClient(raw: Partial<Client> & { address?: string; taxAddress?: string }): Client {
+  const services = threeServices(raw.services);
+  const client: Client = {
+    id: raw.id ?? uid("c"),
+    empresa: raw.empresa || "EASY OFFICE",
+    folio: raw.folio || "",
+    kind: raw.kind === "empresa" ? "empresa" : "persona_natural",
+    legalName: raw.legalName || "",
+    rut: raw.rut || "",
+    representanteLegal: raw.representanteLegal || "",
+    rutRepresentante: raw.rutRepresentante || "",
+    domicilioRepresentante: raw.domicilioRepresentante || raw.address || "",
+    comunaRepresentante: raw.comunaRepresentante || raw.comuna || "",
+    regionRepresentante: raw.regionRepresentante || raw.region || "METROPOLITANA",
+    giro: raw.giro || "",
+    email: raw.email || "",
+    phone: raw.phone || "",
+    fechaEscritura: raw.fechaEscritura || "",
+    sitioNotaria: raw.sitioNotaria || "",
+    sucursalId: raw.sucursalId || "la-florida",
+    sucursalDireccion: raw.sucursalDireccion || raw.taxAddress || "",
+    comunaSucursal: raw.comunaSucursal || "",
+    regionSucursal: raw.regionSucursal || "",
+    rolPropiedad: raw.rolPropiedad || "",
+    fechaInicio: raw.fechaInicio || raw.startAt || "",
+    duracion: raw.duracion || "(12 MESES)",
+    vencimiento: raw.vencimiento || raw.endAt || "",
+    bancoId: raw.bancoId || "banco-estado",
+    contratacion: raw.contratacion || "servicio",
+    arriendo: arriendoDesde(raw.arriendo),
+    services,
+    notes: raw.notes || "",
+    owner: responsableEmail(raw.owner || ""),
+    ownerName: raw.ownerName || nombreDeResponsable(responsableEmail(raw.owner || "")),
+    status: raw.status || "activo",
+    active: raw.active !== false,
+    conflicts: Array.isArray(raw.conflicts) ? raw.conflicts : [],
+    address: "",
+    comuna: "",
+    region: "",
+    taxAddress: "",
+    startAt: "",
+    endAt: "",
+  };
+  const tieneArriendo = Boolean(client.arriendo?.vehiculo || client.arriendo?.estacionamiento);
+  if (!tieneArriendo && client.contratacion === "servicio" && !client.services.some((s) => s.name)) {
+    const domicilio = catalogByName("DOMICILIO TRIBUTARIO");
+    if (domicilio) client.services = threeServices([domicilio]);
+  }
+  return syncLegacy(client);
+}
+
+function readClients(): Client[] {
+  if (!canUseStorage()) return SEED_CLIENTS;
+  const current = localStorage.getItem(CLIENTS_KEY);
+  if (current) {
+    try {
+      return (JSON.parse(current) as Partial<Client>[]).map((row) => hydrateClient(row));
+    } catch {
+      return SEED_CLIENTS;
+    }
+  }
+  const legacy = localStorage.getItem(LEGACY_CLIENTS_KEY);
+  const source = legacy ? (JSON.parse(legacy) as Partial<Client>[]) : SEED_CLIENTS;
+  const hydrated = source.map((row) => hydrateClient(row));
+  writeJson(CLIENTS_KEY, hydrated);
+  if (!localStorage.getItem(OPS_KEY)) writeJson(OPS_KEY, SEED_OPERATIONS);
+  return hydrated;
+}
+
+function readOps(): Operation[] {
+  if (!canUseStorage()) return SEED_OPERATIONS;
+  const raw = localStorage.getItem(OPS_KEY);
+  if (!raw) {
+    writeJson(OPS_KEY, SEED_OPERATIONS);
+    return SEED_OPERATIONS;
+  }
+  try {
+    return JSON.parse(raw) as Operation[];
+  } catch {
+    return SEED_OPERATIONS;
+  }
+}
+
+export function getClients(): Client[] {
+  return readClients().filter((c) => c.active);
+}
+
+export function getAllClients(): Client[] {
+  return readClients();
+}
+
+export function saveClients(clients: Client[]) {
+  writeJson(CLIENTS_KEY, clients);
+}
+
+export function getClient(id: string) {
+  return readClients().find((c) => c.id === id);
+}
+
+export function getOperations() {
+  return readOps();
+}
+
+export function getAudit(entityId?: string) {
+  const rows = readJson<AuditEvent[]>(AUDIT_KEY, []);
+  return entityId ? rows.filter((row) => row.entityId === entityId) : rows;
+}
+
+export function getDocuments(clientId?: string) {
+  const rows = readJson<StoredDocument[]>(DOCS_KEY, []);
+  return clientId ? rows.filter((row) => row.clientId === clientId) : rows;
+}
+
+function pushAudit(event: Omit<AuditEvent, "id" | "at">) {
+  const rows = readJson<AuditEvent[]>(AUDIT_KEY, []);
+  rows.unshift({ ...event, id: uid("au"), at: new Date().toISOString() });
+  writeJson(AUDIT_KEY, rows);
+}
+
+export function addClient(partial: Omit<Client, "id" | "folio">) {
+  const clients = readClients();
+  const next: Client = hydrateClient({
+    ...partial,
+    id: uid("c"),
+    folio: nextFolio(clients.map((c) => c.folio), branchById(partial.sucursalId)?.sigla || "LF"),
+  });
+  saveClients([next, ...clients]);
+  pushAudit({
+    user: partial.owner || "CRM",
+    entity: "CLIENTS",
+    entityId: next.id,
+    action: "crear",
+    before: "",
+    after: next.folio,
+  });
+  return next;
+}
+
+export function submitEnrolamiento(
+  input: Enrolamiento,
+  meta: { origin: "web" | "crm"; owner: string; reference: string },
+): HireResult {
+  const clients = readClients();
+  const ops = readOps();
+  const existing = clients.find((c) => sameRut(c.rut, input.rut));
+  const recibido = existing ? input : pinEmision(input);
+  const session = getSession();
+  const actor = meta.origin === "crm" ? session?.email || "crm" : "sitio";
+  const draft = clientFromEnrolamiento(recibido, {
+    id: existing?.id ?? uid("c"),
+    folio: existing?.folio ?? nextFolio(clients.map((c) => c.folio), branchById(input.sucursalId)?.sigla || "LF"),
+    owner: existing ? responsableEmail(existing.owner) : meta.origin === "crm" ? session?.email || "" : "",
+    paid: false,
+  });
+
+  let client: Client;
+  let created = false;
+  let conflicts: string[] = [];
+  if (!existing) {
+    client = draft;
+    created = true;
+    clients.unshift(client);
+    pushAudit({
+      user: actor,
+      entity: "CLIENTS",
+      entityId: client.id,
+      action: "crear",
+      before: "",
+      after: `${client.folio} ${normalizeRut(client.rut)}`,
+    });
+  } else {
+    const merged = mergeClient(existing, draft);
+    client = merged.client;
+    conflicts = merged.conflicts;
+    const index = clients.findIndex((c) => c.id === existing.id);
+    clients[index] = client;
+    pushAudit({
+      user: actor,
+      entity: "CLIENTS",
+      entityId: client.id,
+      action: "actualizar",
+      before: existing.legalName,
+      after: conflicts.length ? conflicts.join(" ") : client.legalName,
+    });
+  }
+
+  let operation = ops.find((op) => op.reference === meta.reference);
+  if (!operation) {
+    operation = {
+      id: uid("op"),
+      clientId: client.id,
+      origin: meta.origin,
+      status: "pendiente_pago",
+      amountClp: amountOf(recibido),
+      bankId: input.bancoId,
+      reference: meta.reference,
+      createdAt: new Date().toISOString(),
+    };
+    ops.unshift(operation);
+    writeJson(OPS_KEY, ops);
+    pushAudit({
+      user: actor,
+      entity: "OPERATIONS",
+      entityId: client.id,
+      action: "pendiente_pago",
+      before: "",
+      after: operation.reference,
+    });
+  }
+
+  const paid = ops.some((op) => op.clientId === client.id && op.status === "pagado");
+  if (!paid) client.status = "pendiente_pago";
+  saveClients(clients);
+  return { client, created, conflicts, operation };
+}
+
+export function confirmTransfer(clientId: string, user: string) {
+  const clients = readClients();
+  const ops = readOps();
+  const client = clients.find((c) => c.id === clientId);
+  if (!client) return null;
+  const pending = ops.find((op) => op.clientId === clientId && op.status === "pendiente_pago");
+  const already = ops.find((op) => op.clientId === clientId && op.status === "pagado");
+  if (!pending && already) return { client, operation: already, already: true };
+  const operation = pending ?? {
+    id: uid("op"),
+    clientId,
+    origin: "crm" as const,
+    status: "pendiente_pago" as const,
+    amountClp: amountOfClient(client),
+    bankId: client.bancoId,
+    reference: `crm:${client.id}:${client.fechaInicio}`,
+    createdAt: new Date().toISOString(),
+  };
+  if (!pending) ops.unshift(operation);
+  operation.status = "pagado";
+  operation.confirmedAt = new Date().toISOString();
+  operation.confirmedBy = user;
+  client.status = statusFromVencimiento(client.vencimiento, true);
+  writeJson(OPS_KEY, ops);
+  saveClients(clients);
+  pushAudit({
+    user,
+    entity: "PAYMENTS",
+    entityId: client.id,
+    action: "confirmar_transferencia",
+    before: "pendiente_pago",
+    after: "pagado",
+  });
+  return { client, operation, already: false };
+}
+
+export function deactivateClient(clientId: string, user: string, reason: string) {
+  const clients = readClients();
+  const client = clients.find((c) => c.id === clientId);
+  if (!client || !client.active) return client ?? null;
+  client.active = false;
+  client.notes = [client.notes, `Baja: ${reason}`].filter(Boolean).join(" ");
+  saveClients(clients);
+  pushAudit({
+    user,
+    entity: "CLIENTS",
+    entityId: client.id,
+    action: "baja_logica",
+    before: "activo",
+    after: reason,
+  });
+  return client;
+}
+
+export function saveDocument(doc: StoredDocument) {
+  const rows = readJson<StoredDocument[]>(DOCS_KEY, []);
+  rows.unshift(doc);
+  writeJson(DOCS_KEY, rows);
+  pushAudit({
+    user: "CRM",
+    entity: "DOCUMENTS",
+    entityId: doc.clientId,
+    action: doc.status === "pendiente_plantilla" ? "plantilla_pendiente" : "generar",
+    before: "",
+    after: doc.type,
+  });
+  return doc;
+}
+
+export function setDocumentStatus(id: string, status: StoredDocument["status"], user: string) {
+  const rows = readJson<StoredDocument[]>(DOCS_KEY, []);
+  const doc = rows.find((row) => row.id === id);
+  if (!doc) return null;
+  const before = doc.status;
+  if (before === status) return doc;
+  doc.status = status;
+  writeJson(DOCS_KEY, rows);
+  pushAudit({
+    user,
+    entity: "DOCUMENTS",
+    entityId: doc.clientId,
+    action: "firma",
+    before,
+    after: status,
+  });
+  return doc;
+}
+
+export function getAlerts() {
+  const clients = getClients();
+  const computed = computeAlerts(clients);
+  const seen = new Set(computed.map((a) => `${a.clientId}:${a.daysBefore}`));
+  const legacy = SEED_ALERTS.filter(
+    (a) => clients.some((c) => c.id === a.clientId) && !seen.has(`${a.clientId}:${a.daysBefore}`),
+  );
+  return [...computed, ...legacy];
+}
+
+export function salesTotal() {
+  return readOps()
+    .filter((op) => op.status === "pagado")
+    .reduce((sum, op) => sum + op.amountClp, 0);
+}
+
+export function getSession(): Session | null {
+  if (!canUseStorage()) return null;
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const session = JSON.parse(raw) as Session;
+    return { ...session, source: session.source ?? "local" };
+  } catch {
+    return null;
+  }
+}
+
+export function setSession(session: Session) {
+  if (!canUseStorage()) return;
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearSession() {
+  if (!canUseStorage()) return;
+  localStorage.removeItem(SESSION_KEY);
+}
+
+export function saveDraft(draft: Enrolamiento) {
+  if (!canUseStorage()) return;
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+export function getDraft(): Enrolamiento | null {
+  if (!canUseStorage()) return null;
+  const raw = sessionStorage.getItem(DRAFT_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Enrolamiento;
+    const legado = (parsed as Enrolamiento & { contratacion?: string }).contratacion;
+    if (parsed.incluyeServicio === undefined) {
+      parsed.incluyeServicio = !legado || legado === "servicio" || legado.includes("servicio");
+      parsed.incluyeVehiculo = legado === "arriendo_vehiculo" || Boolean(legado?.includes("arriendo_vehiculo"));
+      parsed.incluyeEstacionamiento =
+        legado === "arriendo_estacionamiento" || Boolean(legado?.includes("arriendo_estacionamiento"));
+      if (legado === "arriendo_vehiculo") parsed.incluyeServicio = false;
+      if (legado === "arriendo_estacionamiento") parsed.incluyeServicio = false;
+    }
+    parsed.vehiculo = parsed.vehiculo ?? emptyVehiculo();
+    parsed.estacionamiento = parsed.estacionamiento ?? emptyEstacionamiento();
+    parsed.services = threeServices(parsed.services);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft() {
+  if (!canUseStorage()) return;
+  sessionStorage.removeItem(DRAFT_KEY);
+}
+
+export function saveHireResult(result: HireResult) {
+  if (!canUseStorage()) return;
+  sessionStorage.setItem(RESULT_KEY, JSON.stringify(result));
+}
+
+export function getHireResult(): HireResult | null {
+  if (!canUseStorage()) return null;
+  const raw = sessionStorage.getItem(RESULT_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as HireResult;
+  } catch {
+    return null;
+  }
+}
+
+export function formatClp(n: number) {
+  return n.toLocaleString("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+}
+
+export function formatBank(id: string) {
+  return bankById(id).label;
+}
+
+export function resolveApiBase() {
+  if (process.env.NEXT_PUBLIC_API_BASE) return process.env.NEXT_PUBLIC_API_BASE;
+  if (process.env.NODE_ENV === "development") return "http://localhost:4000";
+  return "";
+}
+
+let apiMode: "unknown" | "api" | "local" = "unknown";
+
+export async function storeMode() {
+  if (apiMode !== "unknown") return apiMode;
+  const base = resolveApiBase();
+  if (!base || !canUseStorage()) {
+    apiMode = "local";
+    return apiMode;
+  }
+  try {
+    const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(800) });
+    apiMode = response.ok ? "api" : "local";
+  } catch {
+    apiMode = "local";
+  }
+  return apiMode;
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const session = getSession();
+  const response = await fetch(`${resolveApiBase()}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error || "No se pudo completar la operación.");
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function loadClients() {
+  if ((await storeMode()) === "api") {
+    const rows = await api<Client[]>("/api/clients");
+    return rows.map((row) => hydrateClient(row));
+  }
+  return getClients();
+}
+
+export async function loadClient(id: string) {
+  if ((await storeMode()) === "api") {
+    const row = await api<Client | null>(`/api/clients/${id}`);
+    return row ? hydrateClient(row) : undefined;
+  }
+  return getClient(id);
+}
+
+export async function loadAlerts() {
+  if ((await storeMode()) === "api") return api<ReturnType<typeof getAlerts>>("/api/alerts");
+  return getAlerts();
+}
+
+export async function loadDashboard() {
+  if ((await storeMode()) === "api") {
+    return api<{ clients: number; activos: number; porVencer: number; vencidos: number; alerts: number; ventas: number }>(
+      "/api/dashboard",
+    );
+  }
+  const clients = getClients();
+  return {
+    clients: clients.length,
+    activos: clients.filter((c) => c.status === "activo").length,
+    porVencer: clients.filter((c) => c.status === "por_vencer").length,
+    vencidos: clients.filter((c) => c.status === "vencido").length,
+    alerts: getAlerts().length,
+    ventas: salesTotal(),
+  };
+}
+
+export async function loadAudit(clientId: string) {
+  if ((await storeMode()) === "api") return api<AuditEvent[]>(`/api/audit?clientId=${clientId}`);
+  return getAudit(clientId);
+}
+
+export async function loadDocuments(clientId: string) {
+  if ((await storeMode()) === "api") return api<StoredDocument[]>(`/api/documents?clientId=${clientId}`);
+  return getDocuments(clientId);
+}
+
+export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm"; owner: string; reference: string }) {
+  if ((await storeMode()) === "api") {
+    return api<HireResult>("/api/clients", { method: "POST", body: JSON.stringify({ input, meta }) });
+  }
+  return submitEnrolamiento(input, meta);
+}
+
+export type StaffUser = { email: string; name: string; role: "admin" | "ejecutivo" };
+
+export async function loadStaff() {
+  if ((await storeMode()) === "api") return api<StaffUser[]>("/api/users");
+  return STAFF.map((person) => ({ ...person }));
+}
+
+export async function assignResponsable(clientId: string, email: string) {
+  if ((await storeMode()) === "api") {
+    return api<Client>(`/api/clients/${clientId}/assign`, { method: "POST", body: JSON.stringify({ email }) });
+  }
+  const session = getSession();
+  if (!session || session.role !== "admin") throw new Error("Solo un administrador puede cambiar el responsable.");
+  const elegido = STAFF.find((person) => person.email === email.trim().toLowerCase());
+  if (!elegido) throw new Error("Elija un usuario activo del CRM.");
+  const clients = readClients();
+  const client = clients.find((item) => item.id === clientId);
+  if (!client) throw new Error("Cliente no encontrado.");
+  const antes = client.owner;
+  client.owner = elegido.email;
+  client.ownerName = elegido.name;
+  saveClients(clients);
+  pushAudit({
+    user: session.email,
+    entity: "CLIENTS",
+    entityId: client.id,
+    action: "asignar",
+    before: antes,
+    after: elegido.email,
+  });
+  return client;
+}
+
+export async function markTransferPaid(clientId: string, user: string) {
+  if ((await storeMode()) === "api") {
+    return api<{ client: Client; operation: Operation; already: boolean }>(`/api/clients/${clientId}/confirm-payment`, {
+      method: "POST",
+      body: JSON.stringify({ user }),
+    });
+  }
+  return confirmTransfer(clientId, user);
+}
+
+export async function logicalDelete(clientId: string, user: string, reason: string) {
+  if ((await storeMode()) === "api") {
+    return api<Client>(`/api/clients/${clientId}/deactivate`, {
+      method: "POST",
+      body: JSON.stringify({ user, reason }),
+    });
+  }
+  return deactivateClient(clientId, user, reason);
+}
+
+export async function persistDocument(doc: StoredDocument) {
+  if ((await storeMode()) === "api") {
+    return api<StoredDocument>("/api/documents", { method: "POST", body: JSON.stringify(doc) });
+  }
+  return saveDocument(doc);
+}
+
+export async function advanceSignature(id: string, status: StoredDocument["status"], user: string) {
+  if ((await storeMode()) === "api") {
+    return api<StoredDocument>(`/api/documents/${id}/status`, {
+      method: "POST",
+      body: JSON.stringify({ status, user }),
+    });
+  }
+  return setDocumentStatus(id, status, user);
+}
+
+export async function loginWithPassword(email: string, password: string): Promise<Session> {
+  if ((await storeMode()) === "api") {
+    const user = await api<Session>("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    const session = { ...user, source: "api" as const };
+    setSession(session);
+    return session;
+  }
+  const session: Session = {
+    email,
+    name: email.split("@")[0] || "Ejecutivo",
+    role: email.includes("admin") ? "admin" : "ejecutivo",
+    source: "local",
+  };
+  setSession(session);
+  return session;
+}
