@@ -116,7 +116,9 @@ export async function contratoServiciosPdf(client: Client) {
       "El precio de cada servicio, más IVA, y su ciclo de pago son los siguientes. El precio sale del catálogo de precio único. Un trámite de una sola vez no queda vigente por 12 meses.",
       ...servicios.map((line, index) => {
         const precio = line.priceClp === null ? "sin precio" : formatClp(line.priceClp);
-        return `${index + 1}. ${nombreLegible(line.name)}. ${precio}, más IVA. Ciclo ${line.cycle || "no informado"}. ${vigenciaTexto(line.name)} ${line.description || ""}`.trim();
+        const fin = addMonths(client.fechaInicio, catalogByName(line.name)?.vigenciaMeses ?? 0);
+        const vence = (catalogByName(line.name)?.vigenciaMeses ?? 0) > 0 && fin ? ` Vence el ${fechaLarga(fin)}.` : "";
+        return `${index + 1}. ${nombreLegible(line.name)}. ${precio}, más IVA. Ciclo ${line.cycle || "no informado"}. ${vigenciaTexto(line.name)}${vence} ${line.description || ""}`.trim();
       }),
       `El pago se hace por adelantado, dentro de las 24 horas previas al inicio de cada período, mediante ${banco.detail}. EL CLIENTE avisa cada pago a ${PAYMENT_EMAIL}. El comprobante sirve de recibo. EASY OFFICE emite la factura dentro de 3 días corridos desde que recibe el pago. Puede limitar, negar o suspender los servicios, y poner término al contrato, mientras exista una deuda, no se renueve el instrumento o EL CLIENTE no cumpla este contrato. Esta solicitud no queda vigente hasta que un ejecutivo confirma la transferencia.`,
     ].join("\n"),

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EnrolamientoForm } from "@/components/enrolamiento-form";
-import { enroll, getSession } from "@/lib/mock/store";
+import { enroll } from "@/lib/mock/store";
 
 export default function NuevoClientePage() {
   const router = useRouter();
@@ -23,10 +23,9 @@ export default function NuevoClientePage() {
           onSubmit={async (form) => {
             setError("");
             try {
-              const session = getSession();
               const result = await enroll(form, {
                 origin: "crm",
-                owner: session?.name || "Ejecutivo",
+                owner: "",
                 reference: `crm:${form.rut}:${form.fechaInicio}:${Date.now()}`,
               });
               router.push(`/crm/clientes/ficha?id=${result.client.id}`);

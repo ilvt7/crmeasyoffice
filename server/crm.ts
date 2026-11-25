@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { computeAlerts } from "../lib/easyoffice/alerts";
+import { computeAlerts, OFICINA_EMAIL } from "../lib/easyoffice/alerts";
 import {
   amountOf,
   amountOfClient,
@@ -18,6 +18,8 @@ import { AppDataSource } from "./db/data-source";
 import { AuditEntity, ClientEntity, DetalleVentaEntity, DocumentEntity, SessionEntity, UserEntity, VentaEntity } from "./db/entities";
 import type { DetalleVentaRow, VentaRow } from "./db/entities";
 import { verifyPassword } from "./db/passwords";
+import { correoConfigurado, enviarCorreo } from "./mail";
+import { nombreDeResponsable, responsableEmail } from "../lib/easyoffice/staff";
 import { consultarRut, RutError } from "./rut-sii";
 
 function clientsRepo() {
@@ -163,12 +165,36 @@ export async function userFromToken(token?: string) {
   };
 }
 
+async function usuariosActivos() {
+  const rows = await AppDataSource.getRepository(UserEntity).find();
+  return rows.filter((user) => user.active === "Y");
+}
+
+function conResponsable(client: Client, users: { email: string; fullName: string }[]) {
+  const owner = responsableEmail(client.owner);
+  const user = users.find((item) => item.email.toLowerCase() === owner);
+  return { ...client, owner, ownerName: user?.fullName || nombreDeResponsable(owner) };
+}
+
+export async function listUsers() {
+  const users = await usuariosActivos();
+  return users.map((user) => ({
+    email: user.email,
+    name: user.fullName,
+    role: user.roleCode === "admin" ? ("admin" as const) : ("ejecutivo" as const),
+  }));
+}
+
 export async function listClients() {
-  return (await readClients()).filter((client) => client.active);
+  const users = await AppDataSource.getRepository(UserEntity).find();
+  return (await readClients()).filter((client) => client.active).map((client) => conResponsable(client, users));
 }
 
 export async function getClient(id: string) {
-  return (await readClients()).find((client) => client.id === id) ?? null;
+  const client = (await readClients()).find((item) => item.id === id) ?? null;
+  if (!client) return null;
+  const users = await AppDataSource.getRepository(UserEntity).find();
+  return conResponsable(client, users);
 }
 
 export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm"; owner: string; reference: string }) {
@@ -176,7 +202,7 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
   const ops = await readOps();
   const existing = clients.find((client) => sameRut(client.rut, input.rut));
   const sigla = branchById(input.sucursalId)?.sigla || "LF";
-  let recibido = meta.origin === "web" ? pinEmision(input) : input;
+  let recibido = existing ? input : pinEmision(input);
   if (!existing) {
     try {
       const ficha = await consultarRut(recibido.rut);
@@ -187,10 +213,11 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
       if (!(error instanceof RutError) || error.status !== 503) throw error;
     }
   }
+  const actor = meta.origin === "crm" ? responsableEmail(meta.owner) : "sitio";
   const draft = clientFromEnrolamiento(recibido, {
     id: existing?.id ?? uid("c"),
     folio: existing?.folio ?? nextFolio(clients.map((client) => client.folio), sigla),
-    owner: existing?.owner || meta.owner,
+    owner: existing ? responsableEmail(existing.owner) : meta.origin === "crm" ? responsableEmail(meta.owner) : "",
     paid: false,
   });
   let client = draft;
@@ -198,13 +225,13 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
   let conflicts: string[] = [];
   if (!existing) {
     created = true;
-    await audit({ user: meta.owner, entity: "CLIENTS", entityId: client.id, action: "crear", before: "", after: client.folio });
+    await audit({ user: actor, entity: "CLIENTS", entityId: client.id, action: "crear", before: "", after: client.folio });
   } else {
     const merged = mergeClient(existing, draft);
     client = merged.client;
     conflicts = merged.conflicts;
     await audit({
-      user: meta.owner,
+      user: actor,
       entity: "CLIENTS",
       entityId: client.id,
       action: "actualizar",
@@ -227,7 +254,7 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
     await saveOp(operation);
     if (draft.services.length) await saveDetalles(operation.id, draft.services);
     await audit({
-      user: meta.owner,
+      user: actor,
       entity: "VENTAS",
       entityId: client.id,
       action: "pendiente_pago",
@@ -238,7 +265,29 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
   const paid = ops.some((item) => item.clientId === client.id && item.status === "pagado") || operation.status === "pagado";
   if (!paid) client.status = "pendiente_pago";
   await saveClient(client);
-  return { client, created, conflicts, operation };
+  const users = await AppDataSource.getRepository(UserEntity).find();
+  return { client: conResponsable(client, users), created, conflicts, operation };
+}
+
+export async function assignOwner(clientId: string, email: string, actor: { email: string; role: "admin" | "ejecutivo" }) {
+  if (actor.role !== "admin") throw new Error("Solo un administrador puede cambiar el responsable.");
+  const elegido = (await usuariosActivos()).find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
+  if (!elegido) throw new Error("Elija un usuario activo del CRM.");
+  const client = (await readClients()).find((item) => item.id === clientId);
+  if (!client) return null;
+  const antes = client.owner;
+  client.owner = elegido.email;
+  await saveClient(client);
+  await audit({
+    user: actor.email,
+    entity: "CLIENTS",
+    entityId: client.id,
+    action: "asignar",
+    before: antes,
+    after: elegido.email,
+  });
+  const users = await AppDataSource.getRepository(UserEntity).find();
+  return conResponsable(client, users);
 }
 
 export async function confirmTransfer(clientId: string, user: string) {
@@ -303,6 +352,46 @@ export async function dashboard() {
 
 export async function listAlerts() {
   return computeAlerts(await listClients());
+}
+
+export async function enviarAvisosDomicilio() {
+  const clients = await listClients();
+  const alerts = computeAlerts(clients);
+  const lines: string[] = [];
+  if (!correoConfigurado()) lines.push("Correo no configurado.");
+  for (const alert of alerts) {
+    if (!alert.vencimiento) continue;
+    const client = clients.find((item) => item.id === alert.clientId);
+    if (!client) continue;
+    const previos = await listAudit(client.id);
+    const enviado = previos.some((row) => row.action === `aviso_domicilio_${alert.daysBefore}` && row.after === alert.vencimiento);
+    if (enviado) continue;
+    if (!correoConfigurado()) continue;
+    if (!client.email.trim()) {
+      lines.push(`Sin correo en la ficha de ${client.legalName}.`);
+      continue;
+    }
+    try {
+      await enviarCorreo({
+        to: client.email.trim(),
+        cc: OFICINA_EMAIL,
+        subject: `Domicilio tributario: aviso a ${alert.daysBefore} días`,
+        text: alert.message,
+      });
+      await audit({
+        user: "alertas",
+        entity: "ALERTS",
+        entityId: client.id,
+        action: `aviso_domicilio_${alert.daysBefore}`,
+        before: "",
+        after: alert.vencimiento,
+      });
+      lines.push(`Correo enviado a ${client.legalName} (${alert.daysBefore} días).`);
+    } catch {
+      lines.push(`No se pudo enviar el correo de ${client.legalName}.`);
+    }
+  }
+  return { alerts, lines };
 }
 
 export async function listAudit(clientId: string) {

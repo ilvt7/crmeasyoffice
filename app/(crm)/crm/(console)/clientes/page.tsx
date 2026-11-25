@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { etiquetaResponsable } from "@/lib/easyoffice/staff";
 import type { Client } from "@/lib/mock/data";
 import { loadClients } from "@/lib/mock/store";
 
@@ -50,6 +51,7 @@ export default function ClientesPage() {
               <th className="px-3 py-3">Folio</th>
               <th className="px-3 py-3">RUT</th>
               <th className="px-3 py-3">Nombre</th>
+              <th className="px-3 py-3">Responsable</th>
               <th className="px-3 py-3">Estado</th>
               <th className="px-3 py-3">Vence</th>
             </tr>
@@ -64,6 +66,7 @@ export default function ClientesPage() {
                 </td>
                 <td className="px-3 py-3">{c.rut}</td>
                 <td className="px-3 py-3">{c.legalName}</td>
+                <td className="px-3 py-3">{etiquetaResponsable(c.owner, c.ownerName)}</td>
                 <td className="px-3 py-3">{c.status.replace("_", " ")}</td>
                 <td className="px-3 py-3">{c.vencimiento || c.endAt}</td>
               </tr>

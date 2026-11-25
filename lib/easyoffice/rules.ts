@@ -73,12 +73,19 @@ export function serviceTotal(services: ServiceLine[]) {
 
 export function pinEmision(input: Enrolamiento): Enrolamiento {
   const fechaInicio = localToday();
-  if (!input.incluyeServicio) return { ...input, fechaInicio };
-  const meses = (input.services ?? []).reduce(
+  const vehiculo = input.vehiculo ?? emptyVehiculo();
+  const plazo = vehiculo.plazo.trim();
+  const conTermino =
+    input.incluyeVehiculo && /^[1-9]\d*$/.test(plazo)
+      ? { ...vehiculo, fechaTermino: addMonths(fechaInicio, Number(plazo)) }
+      : vehiculo;
+  const next = { ...input, fechaInicio, vehiculo: conTermino };
+  if (!next.incluyeServicio) return next;
+  const meses = (next.services ?? []).reduce(
     (max, line) => Math.max(max, catalogByName(line.name)?.vigenciaMeses ?? 0),
     0,
   );
-  return { ...input, fechaInicio, duracion: `(${meses} MESES)` };
+  return { ...next, duracion: `(${meses} MESES)` };
 }
 
 export function normalizeEnrolamiento(input: Enrolamiento): Enrolamiento {
@@ -276,8 +283,11 @@ export function syncLegacy(client: Client) {
 
 function fechasDe(input: Enrolamiento) {
   const fechas: string[] = [];
-  if (input.incluyeServicio && durationMonths(input.duracion) > 0) {
-    fechas.push(addMonths(input.fechaInicio, durationMonths(input.duracion)));
+  if (input.incluyeServicio) {
+    for (const line of input.services) {
+      const meses = catalogByName(line.name)?.vigenciaMeses ?? 0;
+      if (meses > 0) fechas.push(addMonths(input.fechaInicio, meses));
+    }
   }
   if (input.incluyeVehiculo && input.vehiculo.fechaTermino) fechas.push(input.vehiculo.fechaTermino);
   if (input.incluyeEstacionamiento) {
@@ -307,7 +317,9 @@ function arriendoDe(input: Enrolamiento): Client["arriendo"] {
         color: input.vehiculo.color.trim(),
         vin: input.vehiculo.vin.trim(),
         plazo: input.vehiculo.plazo.trim(),
-        fechaTermino: input.vehiculo.fechaTermino,
+        fechaTermino: /^[1-9]\d*$/.test(input.vehiculo.plazo.trim())
+          ? addMonths(input.fechaInicio, Number(input.vehiculo.plazo.trim()))
+          : input.vehiculo.fechaTermino,
         diaPago: input.vehiculo.diaPago.trim(),
         renta: input.vehiculo.renta.trim(),
       }
@@ -430,8 +442,7 @@ export function validateEnrolamiento(input: Enrolamiento, _mode: "web" | "crm") 
     requiredText(errors, "patente", vehiculo.patente);
     requiredText(errors, "color", vehiculo.color);
     requiredText(errors, "vin", vehiculo.vin);
-    requiredText(errors, "plazo", vehiculo.plazo);
-    if (!vehiculo.fechaTermino) errors.fechaTermino = "Obligatoria.";
+    requiredMonths(errors, "plazo", vehiculo.plazo);
     if (!/^[1-9]\d*$/.test(vehiculo.diaPago.trim())) errors.diaPago = "Indique el día de pago.";
     if (parseMonto(vehiculo.renta) <= 0) errors.rentaVehiculo = "Indique la renta.";
   }

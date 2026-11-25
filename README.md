@@ -35,4 +35,4 @@ La API queda en http://localhost:4000. En desarrollo el sitio la detecta sola. U
 - `admin@easyoffice.cl` / `Admin-2026`
 - `maria.soto@easyoffice.cl` / `Ejecutivo-2026`
 
-`npm run alerts` lista vencimientos a 60, 30, 15 y 7 días, más el aviso de término a 30 días.
+`npm run alerts` avisa el domicilio tributario a 30, 15 y 5 días. Sin SMTP el aviso queda en el CRM y el trabajo dice que el correo no está configurado.

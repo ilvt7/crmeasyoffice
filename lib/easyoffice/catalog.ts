@@ -29,6 +29,7 @@ export type BankAccount = {
 export const EMPRESA = "EASY OFFICE";
 
 export const PAYMENT_EMAIL = "pagos@easyoffice.cl";
+export const OFICINA_EMAIL = "ayuda@easyoffice.cl";
 
 export const EASY_OFFICE_RUT = "76.767.272-1";
 

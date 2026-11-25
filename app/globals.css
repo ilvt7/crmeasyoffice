@@ -113,3 +113,7 @@ footer h3 {
   letter-spacing: 0;
   font-size: 0.95rem;
 }
+
+.site-public input[type="checkbox"] {
+  accent-color: #21b55a;
+}

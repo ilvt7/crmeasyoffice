@@ -5,8 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { FichaDocumentos } from "@/components/ficha-documentos";
 import { bankById, contratacionLabel, nombreLegible } from "@/lib/easyoffice/catalog";
+import { etiquetaResponsable } from "@/lib/easyoffice/staff";
 import type { AuditEvent, Client, StoredDocument } from "@/lib/mock/data";
-import { formatClp, getSession, loadAudit, loadClient, loadDocuments, logicalDelete, markTransferPaid, type Session } from "@/lib/mock/store";
+import { assignResponsable, formatClp, getSession, loadAudit, loadClient, loadDocuments, loadStaff, logicalDelete, markTransferPaid, type Session, type StaffUser } from "@/lib/mock/store";
 
 function FichaInner() {
   const params = useSearchParams();
@@ -16,16 +17,22 @@ function FichaInner() {
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [reason, setReason] = useState("");
   const [session, setSession] = useState<Session | null>(null);
+  const [staff, setStaff] = useState<StaffUser[]>([]);
+  const [responsable, setResponsable] = useState("");
+  const [assignError, setAssignError] = useState("");
 
   async function refresh(clientId: string) {
     const [row, documents, events] = await Promise.all([loadClient(clientId), loadDocuments(clientId), loadAudit(clientId)]);
     setClient(row ?? null);
+    setResponsable(row?.owner || "");
     setDocs(documents);
     setAudit(events);
   }
 
   useEffect(() => {
-    setSession(getSession());
+    const current = getSession();
+    setSession(current);
+    if (current?.role === "admin") void loadStaff().then(setStaff).catch(() => setStaff([]));
     if (!id) {
       setClient(null);
       return;
@@ -49,8 +56,41 @@ function FichaInner() {
       <p className="text-xs font-bold uppercase tracking-widest text-accent">{client.folio}</p>
       <h1 className="text-3xl font-extrabold">{client.legalName}</h1>
       <p className="text-muted">
-        {client.kind === "empresa" ? "Empresa" : "Persona natural"} · {client.status.replaceAll("_", " ")} · {client.owner}
+        {client.kind === "empresa" ? "Empresa" : "Persona natural"} · {client.status.replaceAll("_", " ")} ·{" "}
+        {etiquetaResponsable(client.owner, client.ownerName)}
       </p>
+      {session?.role === "admin" ? (
+        <form
+          className="mt-4 flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setAssignError("");
+            if (!responsable) {
+              setAssignError("Elija un usuario activo del CRM.");
+              return;
+            }
+            void assignResponsable(client.id, responsable)
+              .then(() => refresh(client.id))
+              .catch((cause: unknown) => setAssignError(cause instanceof Error ? cause.message : "No se pudo asignar."));
+          }}
+        >
+          <label className="text-sm font-semibold">
+            Responsable
+            <select className="field mt-1" value={responsable} onChange={(event) => setResponsable(event.target.value)}>
+              <option value="">Sin asignar</option>
+              {staff.map((person) => (
+                <option key={person.email} value={person.email}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn-accent" type="submit">
+            Asignar
+          </button>
+          {assignError ? <p className="text-sm text-accent">{assignError}</p> : null}
+        </form>
+      ) : null}
       {!paid ? (
         <button
           type="button"

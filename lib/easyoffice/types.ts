@@ -75,7 +75,9 @@ export type Client = {
   arriendo: ArriendoGuardado | null;
   services: ServiceLine[];
   notes: string;
+  /** Correo del usuario del CRM a cargo. Vacío: sin asignar. */
   owner: string;
+  ownerName?: string;
   status: ClientStatus;
   active: boolean;
   conflicts: string[];
@@ -145,8 +147,10 @@ export type AlertItem = {
   id: string;
   clientId: string;
   clientName: string;
-  daysBefore: 60 | 30 | 15 | 7;
+  daysBefore: number;
   message: string;
+  /** Fecha de vencimiento del domicilio tributario, cuando el aviso es de ese servicio. */
+  vencimiento?: string;
 };
 
 export type DocumentType =

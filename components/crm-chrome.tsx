@@ -20,38 +20,36 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
 
   if (session === undefined || session === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-soft text-muted">
+      <div className="site-public flex min-h-screen items-center justify-center bg-soft text-muted">
         Cargando…
       </div>
     );
   }
 
   return (
-    <div className="min-h-full bg-soft">
+    <div className="site-public flex min-h-full flex-col bg-soft">
       <ProtoBanner />
-      <header className="bg-navy text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Link href="/crm" className="font-bold">
-            Easy<span className="text-accent">Office</span>
-            <span className="ml-2 text-xs font-semibold uppercase tracking-widest text-white/60">
-              CRM
-            </span>
+      <header className="border-b border-line bg-white text-[#1c1f24]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+          <Link href="/crm" className="text-xl font-extrabold tracking-tight text-[#21b55a]">
+            easy office
+            <span className="ml-2 text-xs font-semibold uppercase tracking-widest text-[#6b6f76]">CRM</span>
           </Link>
-          <nav className="flex items-center gap-5 text-sm font-semibold">
-            <Link href="/crm" className="hover:text-accent">
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold">
+            <Link href="/crm" className="hover:text-[#21b55a]">
               Dashboard
             </Link>
-            <Link href="/crm/clientes" className="hover:text-accent">
+            <Link href="/crm/clientes" className="hover:text-[#21b55a]">
               Clientes
             </Link>
-            <Link href="/crm/alertas" className="hover:text-accent">
+            <Link href="/crm/alertas" className="hover:text-[#21b55a]">
               Alertas
             </Link>
-            <Link href="/" className="text-white/60 hover:text-white">
+            <Link href="/" className="hover:text-[#21b55a]">
               Sitio
             </Link>
             <button
-              className="text-accent"
+              className="text-[#21b55a]"
               type="button"
               onClick={() => {
                 clearSession();
@@ -63,7 +61,7 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-4 py-8">{children}</div>
+      <div className="mx-auto w-full max-w-6xl px-4 py-8">{children}</div>
     </div>
   );
 }

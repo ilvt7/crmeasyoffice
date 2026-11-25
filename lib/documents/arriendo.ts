@@ -1,5 +1,6 @@
 import { contratacionLabel, reglasDe } from "../easyoffice/catalog";
 import type { Client } from "../easyoffice/types";
+import { addMonths } from "../easyoffice/rules";
 import { addPage, createPdf, writeLines } from "./pdf";
 
 export async function arriendoPdf(client: Client, tipo: "arriendo_vehiculo" | "arriendo_estacionamiento") {
@@ -34,7 +35,7 @@ export async function arriendoPdf(client: Client, tipo: "arriendo_vehiculo" | "a
             `Inscripcion: ${estacionamiento.inscripcion}.`,
             `Estacionamiento numero ${estacionamiento.numero}, piso ${estacionamiento.piso}.`,
             `Renta mensual: ${estacionamiento.renta}.`,
-            `Vigencia: ${estacionamiento.mesesVigencia} mes(es), desde ${client.fechaInicio}.`,
+            `Vigencia: ${estacionamiento.mesesVigencia} mes(es), desde ${client.fechaInicio}. Termino: ${addMonths(client.fechaInicio, Number(estacionamiento.mesesVigencia)) || "sin fecha"}.`,
             `Prorroga tacita: ${estacionamiento.mesesProrroga} mes(es).`,
           ]
         : [];

@@ -5,7 +5,7 @@ import { formatClp } from "@/lib/mock/store";
 
 const services = [
   { title: "Domicilio tributario", text: PRODUCT.blurb },
-  { title: "Gestión de vencimientos", text: "Alertas internas 60, 30, 15 y 7 días, más aviso de término a 30 días." },
+  { title: "Gestión de vencimientos", text: "El domicilio tributario avisa a 30, 15 y 5 días y se renueva por otro año, salvo aviso escrito." },
   { title: "Ficha única de cliente", text: "Un RUT, una ficha: la web y los ejecutivos escriben el mismo registro." },
   { title: "Contratos", text: "Contrato de servicios, acuerdo de accionistas y arriendos, desde la ficha." },
 ];

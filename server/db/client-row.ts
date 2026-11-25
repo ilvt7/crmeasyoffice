@@ -1,5 +1,6 @@
 import { BRANCHES, type PayCycle } from "../../lib/easyoffice/catalog";
 import { syncLegacy, threeServices } from "../../lib/easyoffice/rules";
+import { nombreDeResponsable, responsableEmail } from "../../lib/easyoffice/staff";
 import type {
   ArriendoGuardado,
   Client,
@@ -189,7 +190,8 @@ export function rowToClient(row: ClientRow, services: ServiceLine[], bancoId: st
     arriendo: readArriendo(row.arriendo),
     services: threeServices(services).filter((service) => service.name),
     notes: readText(row.notes),
-    owner: readText(row.owner),
+    owner: responsableEmail(readText(row.owner)),
+    ownerName: nombreDeResponsable(responsableEmail(readText(row.owner))),
     status,
     active: row.active !== "N",
     conflicts: readConflicts(row.conflicts),

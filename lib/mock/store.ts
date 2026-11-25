@@ -1,5 +1,6 @@
 import { computeAlerts } from "../easyoffice/alerts";
 import { bankById, branchById, catalogByName } from "../easyoffice/catalog";
+import { nombreDeResponsable, responsableEmail, STAFF } from "../easyoffice/staff";
 import {
   amountOf,
   amountOfClient,
@@ -110,7 +111,8 @@ export function hydrateClient(raw: Partial<Client> & { address?: string; taxAddr
     arriendo: arriendoDesde(raw.arriendo),
     services,
     notes: raw.notes || "",
-    owner: raw.owner || "",
+    owner: responsableEmail(raw.owner || ""),
+    ownerName: raw.ownerName || nombreDeResponsable(responsableEmail(raw.owner || "")),
     status: raw.status || "activo",
     active: raw.active !== false,
     conflicts: Array.isArray(raw.conflicts) ? raw.conflicts : [],
@@ -223,11 +225,13 @@ export function submitEnrolamiento(
   const clients = readClients();
   const ops = readOps();
   const existing = clients.find((c) => sameRut(c.rut, input.rut));
-  const recibido = meta.origin === "web" ? pinEmision(input) : input;
+  const recibido = existing ? input : pinEmision(input);
+  const session = getSession();
+  const actor = meta.origin === "crm" ? session?.email || "crm" : "sitio";
   const draft = clientFromEnrolamiento(recibido, {
     id: existing?.id ?? uid("c"),
     folio: existing?.folio ?? nextFolio(clients.map((c) => c.folio), branchById(input.sucursalId)?.sigla || "LF"),
-    owner: existing?.owner || meta.owner,
+    owner: existing ? responsableEmail(existing.owner) : meta.origin === "crm" ? session?.email || "" : "",
     paid: false,
   });
 
@@ -239,7 +243,7 @@ export function submitEnrolamiento(
     created = true;
     clients.unshift(client);
     pushAudit({
-      user: meta.owner,
+      user: actor,
       entity: "CLIENTS",
       entityId: client.id,
       action: "crear",
@@ -253,7 +257,7 @@ export function submitEnrolamiento(
     const index = clients.findIndex((c) => c.id === existing.id);
     clients[index] = client;
     pushAudit({
-      user: meta.owner,
+      user: actor,
       entity: "CLIENTS",
       entityId: client.id,
       action: "actualizar",
@@ -277,7 +281,7 @@ export function submitEnrolamiento(
     ops.unshift(operation);
     writeJson(OPS_KEY, ops);
     pushAudit({
-      user: meta.owner,
+      user: actor,
       entity: "OPERATIONS",
       entityId: client.id,
       action: "pendiente_pago",
@@ -570,6 +574,39 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
     return api<HireResult>("/api/clients", { method: "POST", body: JSON.stringify({ input, meta }) });
   }
   return submitEnrolamiento(input, meta);
+}
+
+export type StaffUser = { email: string; name: string; role: "admin" | "ejecutivo" };
+
+export async function loadStaff() {
+  if ((await storeMode()) === "api") return api<StaffUser[]>("/api/users");
+  return STAFF.map((person) => ({ ...person }));
+}
+
+export async function assignResponsable(clientId: string, email: string) {
+  if ((await storeMode()) === "api") {
+    return api<Client>(`/api/clients/${clientId}/assign`, { method: "POST", body: JSON.stringify({ email }) });
+  }
+  const session = getSession();
+  if (!session || session.role !== "admin") throw new Error("Solo un administrador puede cambiar el responsable.");
+  const elegido = STAFF.find((person) => person.email === email.trim().toLowerCase());
+  if (!elegido) throw new Error("Elija un usuario activo del CRM.");
+  const clients = readClients();
+  const client = clients.find((item) => item.id === clientId);
+  if (!client) throw new Error("Cliente no encontrado.");
+  const antes = client.owner;
+  client.owner = elegido.email;
+  client.ownerName = elegido.name;
+  saveClients(clients);
+  pushAudit({
+    user: session.email,
+    entity: "CLIENTS",
+    entityId: client.id,
+    action: "asignar",
+    before: antes,
+    after: elegido.email,
+  });
+  return client;
 }
 
 export async function markTransferPaid(clientId: string, user: string) {

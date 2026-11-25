@@ -1,12 +1,11 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { BANKS, BRANCHES, CATALOG, DURATIONS, catalogByName, nombreLegible, reglasDe } from "@/lib/easyoffice/catalog";
+import { BANKS, BRANCHES, CATALOG, catalogByName, nombreLegible, reglasDe } from "@/lib/easyoffice/catalog";
 import { normalizarPatente, patenteValida } from "@/lib/easyoffice/patente";
 import { formatRut, isValidRut } from "@/lib/validate";
 import {
   addMonths,
-  durationMonths,
   emptyEstacionamiento,
   emptyService,
   emptyVehiculo,
@@ -71,10 +70,7 @@ export function EnrolamientoForm({
     ? "grid gap-5 rounded-2xl border border-line bg-white p-6 shadow-[0_12px_40px_rgba(28,31,36,0.05)]"
     : "grid gap-3 border border-line bg-white p-4";
   const heading = web ? "text-lg font-semibold tracking-tight" : "text-sm font-bold uppercase tracking-wider text-accent";
-  const vencimiento = useMemo(() => {
-    const base = web ? { ...form, fechaInicio: localToday() } : form;
-    return previewVencimiento(base, mode);
-  }, [form, mode, web]);
+  const vencimiento = useMemo(() => previewVencimiento({ ...form, fechaInicio: localToday() }), [form]);
 
   function set<K extends keyof Enrolamiento>(key: K, value: Enrolamiento[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -260,7 +256,7 @@ export function EnrolamientoForm({
       className={web ? "grid gap-6 [&_.field]:rounded-lg" : "grid gap-4"}
       onSubmit={(event) => {
         event.preventDefault();
-        const payload = web ? pinEmision(form) : form;
+        const payload = pinEmision(form);
         const next = validateEnrolamiento(payload, mode);
         if (rutRechazado) next.rut = rutRechazado;
         setErrors(next);
@@ -331,37 +327,14 @@ export function EnrolamientoForm({
             {branch.address}. {branch.comuna}, {branch.region}. Rol {branch.rol || "sin rol informado"}.
           </p>
         ) : null}
-        {web ? (
-          <div className="rounded-xl bg-soft px-4 py-4 text-sm">
-            <p className="font-semibold">Fecha de emisión</p>
-            <p className="mt-1 text-lg tracking-tight">{formatFecha(localToday())}</p>
-            <p className="mt-2 leading-6 text-muted">
-              Es el día en que se registra esta solicitud. No se adelanta ni se atrasa. Cada servicio trae su propia
-              vigencia; un trámite único no queda vigente por 12 meses.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field
-              label="Fecha de inicio"
-              type="date"
-              required
-              value={form.fechaInicio}
-              error={errors.fechaInicio}
-              onChange={(v) => set("fechaInicio", v)}
-            />
-            {form.incluyeServicio ? (
-              <label className="text-sm font-semibold">
-                Duración
-                <select className="field mt-1" value={form.duracion} onChange={(e) => set("duracion", e.target.value)}>
-                  {DURATIONS.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-          </div>
-        )}
+        <div className={web ? "rounded-xl bg-soft px-4 py-4 text-sm" : "border border-line p-4 text-sm"}>
+          <p className="font-semibold">Fecha de emisión</p>
+          <p className="mt-1 text-lg tracking-tight">{formatFecha(localToday())}</p>
+          <p className="mt-2 leading-6 text-muted">
+            Es el día en que se registra esta solicitud. No se adelanta ni se atrasa. Cada servicio trae su propia
+            vigencia; un trámite único no abre un período.
+          </p>
+        </div>
         {vencimiento.length ? (
           <div className="text-sm leading-6">
             {vencimiento.map((linea) => (
@@ -384,6 +357,7 @@ export function EnrolamientoForm({
       {form.incluyeServicio ? (
         <ServiciosSection
           web={web}
+          fechaInicio={localToday()}
           services={form.services}
           errors={errors}
           onChoose={chooseService}
@@ -412,23 +386,18 @@ export function EnrolamientoForm({
             <Field label="Color" value={form.vehiculo.color} error={errors.color} onChange={(v) => setVehiculo("color", v)} />
             <Field label="VIN / chasis" value={form.vehiculo.vin} error={errors.vin} onChange={(v) => setVehiculo("vin", v)} />
           </div>
-          <Field label="Plazo" value={form.vehiculo.plazo} error={errors.plazo} onChange={(v) => setVehiculo("plazo", v)} />
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field
-              label="Fecha de término"
-              type="date"
-              required
-              value={form.vehiculo.fechaTermino}
-              error={errors.fechaTermino}
-              onChange={(v) => setVehiculo("fechaTermino", v)}
-            />
-            <Field
-              label="Día de pago (primeros X días del mes)"
-              value={form.vehiculo.diaPago}
-              error={errors.diaPago}
-              onChange={(v) => setVehiculo("diaPago", v)}
-            />
-          </div>
+          <Field label="Plazo (meses)" value={form.vehiculo.plazo} error={errors.plazo} onChange={(v) => setVehiculo("plazo", v)} />
+          {/^[1-9]\d*$/.test(form.vehiculo.plazo.trim()) ? (
+            <p className="text-sm text-muted">
+              Término: {formatFecha(addMonths(localToday(), Number(form.vehiculo.plazo.trim())))}
+            </p>
+          ) : null}
+          <Field
+            label="Día de pago (primeros X días del mes)"
+            value={form.vehiculo.diaPago}
+            error={errors.diaPago}
+            onChange={(v) => setVehiculo("diaPago", v)}
+          />
           <Field label="Renta mensual" value={form.vehiculo.renta} error={errors.rentaVehiculo} onChange={(v) => setVehiculo("renta", v)} />
           <Reglas items={reglasDe("arriendo_vehiculo")} />
         </section>
@@ -570,23 +539,23 @@ function formatFecha(iso: string) {
   return new Date(year, month - 1, day).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" });
 }
 
-function previewVencimiento(form: Enrolamiento, mode: "web" | "crm") {
+function previewVencimiento(form: Enrolamiento) {
   const lineas: string[] = [];
   if (form.incluyeServicio) {
-    if (mode === "web") {
-      for (const line of form.services.filter((item) => item.name)) {
-        const meses = catalogByName(line.name)?.vigenciaMeses ?? 0;
-        lineas.push(
-          meses > 0
-            ? `${nombreLegible(line.name)}: hasta ${formatFecha(addMonths(form.fechaInicio, meses))}`
-            : `${nombreLegible(line.name)}: trámite único, sin período`,
-        );
-      }
-    } else if (durationMonths(form.duracion) > 0) {
-      lineas.push(`Servicios: ${addMonths(form.fechaInicio, durationMonths(form.duracion)) || "—"}`);
+    for (const line of form.services.filter((item) => item.name)) {
+      const meses = catalogByName(line.name)?.vigenciaMeses ?? 0;
+      lineas.push(
+        meses > 0
+          ? `${nombreLegible(line.name)}: hasta ${formatFecha(addMonths(form.fechaInicio, meses))}`
+          : `${nombreLegible(line.name)}: trámite único, sin período`,
+      );
     }
   }
-  if (form.incluyeVehiculo) lineas.push(`Vehículo: ${form.vehiculo.fechaTermino || "—"}`);
+  if (form.incluyeVehiculo) {
+    const plazo = form.vehiculo.plazo.trim();
+    const fin = /^[1-9]\d*$/.test(plazo) ? formatFecha(addMonths(form.fechaInicio, Number(plazo))) : "";
+    lineas.push(`Vehículo: ${fin || "—"}`);
+  }
   if (form.incluyeEstacionamiento) {
     const meses = Number(form.estacionamiento.mesesVigencia);
     const fin = Number.isFinite(meses) && meses > 0 ? addMonths(form.fechaInicio, meses) : "";
@@ -597,6 +566,7 @@ function previewVencimiento(form: Enrolamiento, mode: "web" | "crm") {
 
 function ServiciosSection({
   web,
+  fechaInicio,
   services,
   errors,
   onChoose,
@@ -604,6 +574,7 @@ function ServiciosSection({
   onRemove,
 }: {
   web: boolean;
+  fechaInicio: string;
   services: ServiceLine[];
   errors: Record<string, string>;
   onChoose: (index: number, name: string) => void;
@@ -659,7 +630,14 @@ function ServiciosSection({
               <Field label="Ciclo de pago" value={line.cycle || ""} readOnly onChange={() => undefined} />
             </div>
           ) : null}
-          {line.name ? <p className="text-sm leading-6 text-muted">{vigenciaTexto(line.name)}</p> : null}
+          {line.name ? (
+            <p className="text-sm leading-6 text-muted">
+              {vigenciaTexto(line.name)}
+              {(catalogByName(line.name)?.vigenciaMeses ?? 0) > 0
+                ? ` Vence el ${formatFecha(addMonths(fechaInicio, catalogByName(line.name)?.vigenciaMeses ?? 0))}.`
+                : ""}
+            </p>
+          ) : null}
           {line.description ? <p className="text-sm leading-6 text-muted">{line.description}</p> : null}
         </div>
       ))}

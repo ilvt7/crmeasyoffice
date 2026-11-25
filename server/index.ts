@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Enrolamiento, StoredDocument } from "../lib/easyoffice/types";
 import {
+  assignOwner,
   confirmTransfer,
   dashboard,
   deactivate,
@@ -10,6 +11,7 @@ import {
   listAudit,
   listClients,
   listDocuments,
+  listUsers,
   login,
   saveDocument,
   setDocumentStatus,
@@ -63,8 +65,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     if (req.method === "POST" && path === "/api/clients") {
       const body = await readBody(req);
-      const meta = body.meta as { origin: "web" | "crm"; owner: string; reference: string };
-      send(res, 200, await enroll(body.input as Enrolamiento, meta));
+      const meta = body.meta as { origin?: string; reference?: string };
+      const origin = meta?.origin === "crm" ? "crm" : "web";
+      let owner = "";
+      if (origin === "crm") {
+        const session = await userFromToken(bearer(req));
+        if (!session) {
+          send(res, 401, { error: "Sesión requerida." });
+          return;
+        }
+        owner = session.email;
+      }
+      send(res, 200, await enroll(body.input as Enrolamiento, { origin, owner, reference: String(meta?.reference ?? "") }));
       return;
     }
     if (req.method === "GET" && path === "/api/rut") {
@@ -98,6 +110,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       send(res, 200, await listClients());
       return;
     }
+    if (req.method === "GET" && path === "/api/users") {
+      send(res, 200, await listUsers());
+      return;
+    }
     if (req.method === "GET" && path === "/api/alerts") {
       send(res, 200, await listAlerts());
       return;
@@ -115,9 +131,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return;
     }
 
-    const clientMatch = path.match(/^\/api\/clients\/([^/]+)(?:\/(confirm-payment|deactivate))?$/);
+    const clientMatch = path.match(/^\/api\/clients\/([^/]+)(?:\/(confirm-payment|deactivate|assign))?$/);
     if (clientMatch && req.method === "GET" && !clientMatch[2]) {
       send(res, 200, await getClient(clientMatch[1]));
+      return;
+    }
+    if (clientMatch && req.method === "POST" && clientMatch[2] === "assign") {
+      if (user.role !== "admin") {
+        send(res, 403, { error: "Solo un administrador puede cambiar el responsable." });
+        return;
+      }
+      const body = await readBody(req);
+      const assigned = await assignOwner(clientMatch[1], String(body.email ?? ""), user);
+      if (!assigned) {
+        send(res, 404, { error: "Cliente no encontrado." });
+        return;
+      }
+      send(res, 200, assigned);
       return;
     }
     if (clientMatch && req.method === "POST" && clientMatch[2] === "confirm-payment") {

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { bankById, codigoContratacion, contratacionLabel, nombreLegible, PAYMENT_EMAIL } from "@/lib/easyoffice/catalog";
-import { amountOf, pinEmision, vigenciaTexto } from "@/lib/easyoffice/rules";
+import { bankById, catalogByName, codigoContratacion, contratacionLabel, nombreLegible, PAYMENT_EMAIL } from "@/lib/easyoffice/catalog";
+import { addMonths, amountOf, pinEmision, vigenciaTexto } from "@/lib/easyoffice/rules";
 import type { Enrolamiento } from "@/lib/mock/data";
 import { enroll, formatClp, getDraft, saveHireResult } from "@/lib/mock/store";
 
@@ -29,46 +29,51 @@ export default function RevisarPage() {
     );
   }
 
+  const emitido = pinEmision(draft);
   const detalle: [string, string][] = [
-    ...(draft.incluyeServicio
-      ? draft.services
+    ...(emitido.incluyeServicio
+      ? emitido.services
           .filter((line) => line.name)
-          .map(
-            (line, index) =>
-              [
-                `Servicio ${index + 1}`,
-                `${nombreLegible(line.name)} · ${line.priceClp === null ? "sin precio" : formatClp(line.priceClp)} más IVA · ${line.cycle} · ${vigenciaTexto(line.name)}`,
-              ] as [string, string],
-          )
+          .map((line, index) => {
+            const meses = catalogByName(line.name)?.vigenciaMeses ?? 0;
+            const fin = meses > 0 ? addMonths(emitido.fechaInicio, meses) : "";
+            return [
+              `Servicio ${index + 1}`,
+              `${nombreLegible(line.name)} · ${line.priceClp === null ? "sin precio" : formatClp(line.priceClp)} más IVA · ${line.cycle} · ${vigenciaTexto(line.name)}${fin ? ` Vence el ${fin}.` : ""}`,
+            ] as [string, string];
+          })
       : []),
-    ...(draft.incluyeVehiculo
+    ...(emitido.incluyeVehiculo
       ? ([
-          ["Vehículo", `${draft.vehiculo.marca} ${draft.vehiculo.modelo} ${draft.vehiculo.patente}`],
-          ["Plazo del vehículo", draft.vehiculo.plazo],
-          ["Término del vehículo", draft.vehiculo.fechaTermino],
-          ["Renta del vehículo", draft.vehiculo.renta],
+          ["Vehículo", `${emitido.vehiculo.marca} ${emitido.vehiculo.modelo} ${emitido.vehiculo.patente}`],
+          ["Plazo del vehículo", `${emitido.vehiculo.plazo} meses`],
+          ["Término del vehículo", emitido.vehiculo.fechaTermino],
+          ["Renta del vehículo", emitido.vehiculo.renta],
         ] as [string, string][])
       : []),
-    ...(draft.incluyeEstacionamiento
+    ...(emitido.incluyeEstacionamiento
       ? ([
-          ["Estacionamiento", `Nº ${draft.estacionamiento.numero}, piso ${draft.estacionamiento.piso}`],
-          ["Vigencia del estacionamiento", `${draft.estacionamiento.mesesVigencia} meses`],
-          ["Prórroga", `${draft.estacionamiento.mesesProrroga} meses`],
-          ["Renta del estacionamiento", draft.estacionamiento.renta],
+          ["Estacionamiento", `Nº ${emitido.estacionamiento.numero}, piso ${emitido.estacionamiento.piso}`],
+          [
+            "Vigencia del estacionamiento",
+            `${emitido.estacionamiento.mesesVigencia} meses, hasta ${addMonths(emitido.fechaInicio, Number(emitido.estacionamiento.mesesVigencia)) || "sin fecha"}`,
+          ],
+          ["Prórroga", `${emitido.estacionamiento.mesesProrroga} meses`],
+          ["Renta del estacionamiento", emitido.estacionamiento.renta],
         ] as [string, string][])
       : []),
   ];
   const rows: [string, string][] = [
-    ["Contratación", contratacionLabel(codigoContratacion(draft)) || "Sin contratación"],
-    ["Tipo de cliente", draft.kind === "empresa" ? "Empresa" : "Persona natural"],
-    [draft.kind === "persona_natural" ? "Nombre" : "Razón social", draft.legalName],
-    ["RUT", draft.rut],
-    ...(draft.kind === "empresa" ? ([["Representante", draft.representanteLegal || "-"]] as [string, string][]) : []),
-    ["Mail", draft.email],
-    ["Celular", draft.phone],
-    ["Fecha de emisión", pinEmision(draft).fechaInicio],
-    ["Vigencia de servicios", draft.incluyeServicio ? pinEmision(draft).duracion : "-"],
-    ["Banco", bankById(draft.bancoId).label],
+    ["Contratación", contratacionLabel(codigoContratacion(emitido)) || "Sin contratación"],
+    ["Tipo de cliente", emitido.kind === "empresa" ? "Empresa" : "Persona natural"],
+    [emitido.kind === "persona_natural" ? "Nombre" : "Razón social", emitido.legalName],
+    ["RUT", emitido.rut],
+    ...(emitido.kind === "empresa" ? ([["Representante", emitido.representanteLegal || "-"]] as [string, string][]) : []),
+    ["Mail", emitido.email],
+    ["Celular", emitido.phone],
+    ["Fecha de emisión", emitido.fechaInicio],
+    ["Vigencia de servicios", emitido.incluyeServicio ? emitido.duracion : "-"],
+    ["Banco", bankById(emitido.bancoId).label],
     ...detalle,
   ];
 
@@ -77,7 +82,7 @@ export default function RevisarPage() {
     try {
       const result = await enroll(draft!, {
         origin: "web",
-        owner: "Cola web",
+        owner: "",
         reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
       });
       saveHireResult(result);

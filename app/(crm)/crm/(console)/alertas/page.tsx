@@ -15,7 +15,10 @@ export default function AlertasPage() {
   return (
     <div>
       <h1 className="text-3xl font-extrabold">Alertas de vencimiento</h1>
-      <p className="text-sm text-muted">Bandeja interna: 60, 30, 15 y 7 días, más el aviso de término a 30 días.</p>
+      <p className="text-sm text-muted">
+        Domicilio tributario a 30, 15 y 5 días. Se renueva por otro año, salvo aviso escrito. El vehículo y el
+        estacionamiento mantienen su aviso de término.
+      </p>
       <ul className="mt-6 space-y-3">
         {alerts.map((a) => (
           <li key={a.id} className="border border-line bg-white p-5">
