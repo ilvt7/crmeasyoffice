@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 const OPTIONS = [
-  "Domicilio tributario",
   "Contabilidad",
   "Firmas electrónicas",
   "Asesoría empresas",
@@ -15,25 +14,23 @@ export function HomeContact() {
 
   if (sent) {
     return (
-      <div className="bg-white p-8 text-[#1c1f24] shadow-xl">
-        <h2 className="text-2xl font-extrabold text-[#21b55a]">CONTACTO</h2>
-        <p className="mt-4 text-sm leading-6">Recibimos tu mensaje en esta pantalla. No se envió correo.</p>
+      <div className="border border-line bg-white p-8 text-[#1c1f24]">
+        <p className="text-sm leading-6">Recibimos tu mensaje en esta pantalla. No se envió correo.</p>
       </div>
     );
   }
 
   return (
     <form
-      className="grid gap-3 bg-white p-8 text-[#1c1f24] shadow-xl"
+      className="grid gap-3 border border-line bg-white p-8 text-[#1c1f24]"
       onSubmit={(event) => {
         event.preventDefault();
         setSent(true);
       }}
     >
-      <h2 className="text-2xl font-extrabold text-[#21b55a]">CONTACTO</h2>
       <label className="text-sm font-semibold">
         Seleccione servicio
-        <select className="field mt-1" name="servicio" defaultValue="Domicilio tributario">
+        <select className="field mt-1" name="servicio" defaultValue="Contabilidad">
           {OPTIONS.map((option) => (
             <option key={option}>{option}</option>
           ))}

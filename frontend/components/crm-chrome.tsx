@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearSession, getSession, type Session } from "@/lib/mock/store";
-import { ProtoBanner } from "./site-chrome";
+import { ProtoBanner, SiteFooter } from "./site-chrome";
 
 export function CrmChrome({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -27,7 +27,7 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="site-public flex min-h-full flex-col bg-soft">
+    <div className="site-public flex min-h-dvh flex-col bg-soft">
       <ProtoBanner />
       <header className="border-b border-line bg-white text-[#1c1f24]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
@@ -61,7 +61,8 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-6xl px-4 py-8">{children}</div>
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</div>
+      <SiteFooter />
     </div>
   );
 }

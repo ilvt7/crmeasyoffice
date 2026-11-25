@@ -39,11 +39,8 @@ export default function HomePage() {
           <p className="mt-4 text-white/80">
             {PRODUCT.name} desde {formatClp(PRODUCT.priceClp)} al año, con pago por transferencia.
           </p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link href="/contacto" className="btn-accent">
-              ¿Reunámonos 30 minutos?
-            </Link>
-            <Link href="/contratar/domicilio-tributario" className="btn-outline">
+          <div className="mt-8">
+            <Link href="/contratar/domicilio-tributario" className="btn-accent">
               Contratar
             </Link>
           </div>

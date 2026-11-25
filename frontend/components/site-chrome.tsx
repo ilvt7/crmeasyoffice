@@ -1,12 +1,10 @@
 import Link from "next/link";
+import { OFFICE_PHONE, OFFICE_PHONE_HREF } from "@/lib/office";
 
 const NAV = [
   { href: "/", label: "Inicio" },
   { href: "/servicios/domicilio-tributario", label: "Domicilio tributario" },
-  { href: "/servicios/contabilidad", label: "Contabilidad" },
-  { href: "/servicios/firmas-electronicas", label: "Firmas Electrónicas" },
-  { href: "/servicios/asesoria-empresas", label: "Asesoría Empresas" },
-  { href: "/servicios/rebaja-tributaria", label: "Rebaja Tributaria" },
+  { href: "/contacto", label: "Contacto" },
 ];
 
 export function ProtoBanner() {
@@ -23,10 +21,10 @@ export function TopBar() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
         <span>Más de 4686 emprendimientos exitosos</span>
         <a
-          href="tel:+56222777781"
-          className="rounded-full border border-[#21b55a] px-3 py-1 font-semibold text-[#189348]"
+          href={OFFICE_PHONE_HREF}
+          className="shrink-0 rounded-full border border-[#21b55a] px-3 py-1 font-semibold text-[#189348]"
         >
-          +56 2 2277 7781
+          {OFFICE_PHONE}
         </a>
       </div>
     </div>
@@ -71,7 +69,7 @@ export function SiteFooter() {
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-white">Servicios</h3>
           <ul className="mt-3 space-y-2 text-sm">
-            {NAV.slice(1).map((item) => (
+            {NAV.filter((item) => item.href.startsWith("/servicios")).map((item) => (
               <li key={item.href}>
                 <Link href={item.href} className="hover:text-[#21b55a]">
                   {item.label}
@@ -92,7 +90,7 @@ export function SiteFooter() {
             </Link>
           </h3>
           <p className="mt-3 text-sm leading-7">
-            +56 2 2277 7781
+            {OFFICE_PHONE}
             <br />
             pagos@easyoffice.cl
             <br />
@@ -111,7 +109,7 @@ export function SiteFooter() {
 
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
-    <div className="site-public flex min-h-full flex-col">
+    <div className="site-public flex min-h-dvh flex-col">
       <ProtoBanner />
       <TopBar />
       <SiteHeader />
