@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run build -w @easyoffice/domain",
     "dev": "tsx src/index.ts",
+    "prestart": "npm run build -w @easyoffice/domain",
     "start": "tsx src/index.ts",
     "db:seed": "tsx src/db/seed.ts",
     "alerts": "tsx src/jobs/alerts.ts"
