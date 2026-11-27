@@ -20,9 +20,11 @@ if (existsSync(envPath)) process.loadEnvFile(envPath);
 function mysqlSsl() {
   const caFile = process.env.DB_SSL_CA;
   if (!caFile) return undefined;
-  const ca = caFile.includes("BEGIN CERTIFICATE") ? caFile : readFileSync(resolve(process.cwd(), caFile));
+  const raw = caFile.includes("BEGIN CERTIFICATE")
+    ? caFile.replace(/\\n/g, "\n")
+    : readFileSync(resolve(process.cwd(), caFile), "utf8");
   return {
-    ca,
+    ca: raw,
     rejectUnauthorized: true,
   };
 }
