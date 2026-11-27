@@ -20,9 +20,11 @@ if (existsSync(envPath)) process.loadEnvFile(envPath);
 function mysqlSsl() {
   const caFile = process.env.DB_SSL_CA;
   if (!caFile) return undefined;
-  const raw = caFile.includes("BEGIN CERTIFICATE")
-    ? caFile.replace(/\\n/g, "\n")
-    : readFileSync(resolve(process.cwd(), caFile), "utf8");
+  let raw: string;
+  if (caFile.includes("BEGIN CERTIFICATE")) raw = caFile.replace(/\\n/g, "\n");
+  else if (caFile.startsWith(".") || caFile.includes("/") || caFile.includes("\\")) {
+    raw = readFileSync(resolve(process.cwd(), caFile), "utf8");
+  } else raw = Buffer.from(caFile, "base64").toString("utf8");
   return {
     ca: raw,
     rejectUnauthorized: true,
