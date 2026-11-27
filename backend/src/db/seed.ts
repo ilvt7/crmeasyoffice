@@ -139,20 +139,25 @@ export async function seedIfEmpty() {
   if ((await roles.count()) === 0) {
     await roles.save([
       { id: "admin", code: "admin", name: "Administrador" },
-      { id: "ejecutivo", code: "ejecutivo", name: "Ejecutivo" },
+      { id: "ejecutivo", code: "ejecutivo", name: "Usuario común" },
     ]);
   }
+  const ejecutivo = await roles.findOne({ where: { code: "ejecutivo" } });
+  if (ejecutivo?.name === "Ejecutivo") {
+    ejecutivo.name = "Usuario común";
+    await roles.save(ejecutivo);
+  }
   const users = AppDataSource.getRepository(UserEntity);
-  if ((await users.count()) === 0) {
-    await users.save(
-      USERS.map((user) => ({
-        email: user.email,
-        fullName: user.fullName,
-        roleCode: user.roleCode,
-        passwordHash: hashPassword(user.password),
-        active: "Y",
-      })),
-    );
+  for (const user of USERS) {
+    const existing = await users.findOne({ where: { email: user.email } });
+    if (existing) continue;
+    await users.save({
+      email: user.email,
+      fullName: user.fullName,
+      roleCode: user.roleCode,
+      passwordHash: hashPassword(user.password),
+      active: "Y",
+    });
   }
   const proveedores = AppDataSource.getRepository(ProveedorEntity);
   if ((await proveedores.count()) === 0) {

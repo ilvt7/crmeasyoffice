@@ -1,7 +1,9 @@
 import type { Enrolamiento } from "@easyoffice/domain";
 import {
   assignOwner,
+  cambiarRol,
   confirmTransfer,
+  crearUsuario,
   dashboard,
   deactivate,
   enroll,
@@ -40,6 +42,37 @@ export async function handleClients({ req, res, url }: HttpContext, user: Sessio
   }
   if (req.method === "GET" && path === "/api/users") {
     send(req, res, 200, await listUsers());
+    return true;
+  }
+  if (req.method === "POST" && path === "/api/users") {
+    if (user.role !== "admin") {
+      send(req, res, 403, { error: "Solo un administrador administra usuarios." });
+      return true;
+    }
+    const body = await readBody(req);
+    send(
+      req,
+      res,
+      200,
+      await crearUsuario(
+        {
+          name: String(body.name ?? ""),
+          email: String(body.email ?? ""),
+          password: String(body.password ?? ""),
+          role: String(body.role ?? ""),
+        },
+        user.email,
+      ),
+    );
+    return true;
+  }
+  if (req.method === "POST" && path === "/api/users/role") {
+    if (user.role !== "admin") {
+      send(req, res, 403, { error: "Solo un administrador administra usuarios." });
+      return true;
+    }
+    const body = await readBody(req);
+    send(req, res, 200, await cambiarRol(String(body.email ?? ""), String(body.role ?? ""), user.email));
     return true;
   }
   if (req.method === "GET" && path === "/api/alerts") {

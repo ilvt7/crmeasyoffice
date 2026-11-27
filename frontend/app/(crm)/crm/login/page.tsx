@@ -7,7 +7,7 @@ import { loginWithPassword } from "@/lib/mock/store";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("maria.soto@easyoffice.cl");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -15,10 +15,7 @@ export default function LoginPage() {
     <SiteChrome>
       <div className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-3xl font-extrabold">Acceso CRM</h1>
-        <p className="mt-2 text-sm text-muted">
-          Con el servidor Oracle: admin@easyoffice.cl / Admin-2026 (admin) y maria.soto@easyoffice.cl / Ejecutivo-2026.
-          Sin ese servidor, cualquier clave no vacía abre la copia local. El ejecutivo no elimina fichas.
-        </p>
+        <p className="mt-2 text-sm text-muted">Ingreso para el equipo de Easy Office.</p>
         <form
           className="mt-8 grid gap-4"
           onSubmit={(e) => {

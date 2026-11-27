@@ -4,6 +4,7 @@ import { handleAuth } from "./auth";
 import { handleClients, handlePublicClients } from "./clients";
 import { handleDocuments } from "./documents";
 import { handleHealth } from "./health";
+import { handlePayments } from "./payments";
 import { handleRut } from "./rut";
 import { handleVehicles } from "./vehicles";
 
@@ -11,6 +12,7 @@ export async function dispatch(ctx: HttpContext) {
   if (await handleHealth(ctx)) return;
   if (await handleAuth(ctx)) return;
   if (await handlePublicClients(ctx)) return;
+  if (await handlePayments(ctx)) return;
   if (await handleRut(ctx)) return;
   if (await handleVehicles(ctx)) return;
 

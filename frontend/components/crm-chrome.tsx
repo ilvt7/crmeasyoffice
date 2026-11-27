@@ -42,6 +42,11 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
             <Link href="/crm/clientes" className="hover:text-[#21b55a]">
               Clientes
             </Link>
+            {session.role === "admin" ? (
+              <Link href="/crm/usuarios" className="hover:text-[#21b55a]">
+                Usuarios
+              </Link>
+            ) : null}
             <Link href="/crm/alertas" className="hover:text-[#21b55a]">
               Alertas
             </Link>

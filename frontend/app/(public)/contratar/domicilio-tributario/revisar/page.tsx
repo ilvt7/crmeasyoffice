@@ -16,12 +16,22 @@ import {
   vigenciaTexto,
   type Enrolamiento,
 } from "@easyoffice/domain";
-import { enroll, formatClp, getDraft, saveHireResult } from "@/lib/mock/store";
+import {
+  enroll,
+  formatClp,
+  getDraft,
+  iniciarPagoTarjeta,
+  iniciarPagoWebpay,
+  saveHireResult,
+  tarjetaDisponible,
+  webpayDisponible,
+} from "@/lib/mock/store";
 
 export default function RevisarPage() {
   const router = useRouter();
   const [draft, setDraft] = useState<Enrolamiento | null | undefined>(undefined);
   const [error, setError] = useState("");
+  const [tarjeta, setTarjeta] = useState("");
 
   useEffect(() => {
     setDraft(getDraft());
@@ -89,6 +99,7 @@ export default function RevisarPage() {
 
   async function confirm() {
     setError("");
+    setTarjeta("");
     try {
       const result = await enroll(draft!, {
         origin: "web",
@@ -102,13 +113,64 @@ export default function RevisarPage() {
     }
   }
 
+  async function payCard() {
+    setError("");
+    setTarjeta("");
+    try {
+      if (!(await tarjetaDisponible())) {
+        setTarjeta("Cobro con tarjeta no habilitado. Puede pagar por transferencia.");
+        return;
+      }
+      const result = await enroll(draft!, {
+        origin: "web",
+        owner: "",
+        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
+      });
+      saveHireResult(result);
+      const pago = await iniciarPagoTarjeta(result.operation.id);
+      window.location.href = pago.url;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo iniciar el pago con tarjeta.");
+    }
+  }
+
+  async function payWebpay() {
+    setError("");
+    setTarjeta("");
+    try {
+      if (!(await webpayDisponible())) {
+        setTarjeta("Cobro con Webpay no habilitado. Puede pagar por transferencia.");
+        return;
+      }
+      const result = await enroll(draft!, {
+        origin: "web",
+        owner: "",
+        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
+      });
+      saveHireResult(result);
+      const pago = await iniciarPagoWebpay(result.operation.id);
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = pago.url;
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "token_ws";
+      input.value = pago.token;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo iniciar el pago con Webpay.");
+    }
+  }
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-14">
       <h1 className="text-3xl font-extrabold">Revisar y confirmar</h1>
       <p className="mt-2 text-muted">
-        Total {formatClp(amountOf(draft))}. La fecha de emisión es hoy y no se modifica desde aquí. La ficha queda
-        pendiente de pago hasta que Easy Office confirme la transferencia a {bankById(draft.bancoId).label}. Avise a{" "}
-        {PAYMENT_EMAIL}.
+        Total {formatClp(amountOf(draft))}. La fecha de emisión es hoy y no se modifica desde aquí. Puede pagar con
+        transferencia a {bankById(draft.bancoId).label}, con tarjeta en Webpay o con tarjeta en Mercado Pago. La
+        transferencia queda pendiente hasta que un ejecutivo la confirme. Avise a {PAYMENT_EMAIL}.
       </p>
       <dl className="mt-8 divide-y divide-line border border-line bg-white">
         {rows.map(([label, value]) => (
@@ -119,12 +181,19 @@ export default function RevisarPage() {
         ))}
       </dl>
       {error ? <p className="mt-4 text-sm text-accent">{error}</p> : null}
-      <div className="mt-8 flex gap-4">
+      {tarjeta ? <p className="mt-4 text-sm text-muted">{tarjeta}</p> : null}
+      <div className="mt-8 flex flex-wrap gap-4">
         <Link href="/contratar/domicilio-tributario" className="border border-navy px-5 py-3 text-sm font-bold uppercase tracking-wider">
           Editar
         </Link>
         <button type="button" className="btn-accent" onClick={() => void confirm()}>
-          Registrar solicitud
+          Pagar con transferencia
+        </button>
+        <button type="button" className="border border-navy px-5 py-3 text-sm font-bold" onClick={() => void payWebpay()}>
+          Pagar con Webpay
+        </button>
+        <button type="button" className="border border-navy px-5 py-3 text-sm font-bold" onClick={() => void payCard()}>
+          Pagar con Mercado Pago
         </button>
       </div>
     </div>

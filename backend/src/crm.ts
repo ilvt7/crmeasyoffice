@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { consultarPago, crearPreferencia, tarjetaHabilitada } from "./mercadopago";
+import { confirmarTransaccion, crearTransaccion, webpayHabilitado } from "./webpay";
 import {
   amountOf,
   amountOfClient,
@@ -23,9 +25,9 @@ import {
 } from "@easyoffice/domain";
 import { bankIdFromLink, clientToRow, rowToClient } from "./db/client-row";
 import { AppDataSource } from "./db/data-source";
-import { AuditEntity, ClientEntity, DetalleVentaEntity, DocumentEntity, SessionEntity, UserEntity, VentaEntity } from "./db/entities";
+import { AuditEntity, ClientEntity, DetalleVentaEntity, DocumentEntity, RoleEntity, SessionEntity, UserEntity, VentaEntity } from "./db/entities";
 import type { DetalleVentaRow, VentaRow } from "./db/entities";
-import { verifyPassword } from "./db/passwords";
+import { hashPassword, verifyPassword } from "./db/passwords";
 import { correoConfigurado, enviarCorreo } from "./mail";
 import { consultarRut, RutError } from "./rut-sii";
 
@@ -192,6 +194,73 @@ export async function listUsers() {
   }));
 }
 
+async function codigoDeRol(role: string) {
+  const code = role.trim().toLowerCase();
+  const row = await AppDataSource.getRepository(RoleEntity).findOne({ where: { code } });
+  if (!row || (row.code !== "admin" && row.code !== "ejecutivo")) throw new Error("Elija un rol del sistema.");
+  return row.code as "admin" | "ejecutivo";
+}
+
+function fichaUsuario(user: { email: string; fullName: string; roleCode: string }) {
+  return {
+    email: user.email,
+    name: user.fullName,
+    role: user.roleCode === "admin" ? ("admin" as const) : ("ejecutivo" as const),
+  };
+}
+
+export async function crearUsuario(
+  input: { name: string; email: string; password: string; role: string },
+  actorEmail: string,
+) {
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name) throw new Error("Escriba el nombre.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Escriba un correo válido.");
+  if (input.password.trim().length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+  const role = await codigoDeRol(input.role);
+  const users = AppDataSource.getRepository(UserEntity);
+  const existing = await users.findOne({ where: { email } });
+  if (existing) throw new Error("Ese correo ya tiene usuario.");
+  const saved = await users.save({
+    email,
+    fullName: name,
+    roleCode: role,
+    passwordHash: hashPassword(input.password),
+    active: "Y",
+  });
+  await audit({
+    user: actorEmail,
+    entity: "USERS",
+    entityId: email,
+    action: "crear_usuario",
+    before: "",
+    after: role,
+  });
+  return fichaUsuario(saved);
+}
+
+export async function cambiarRol(email: string, role: string, actorEmail: string) {
+  const target = email.trim().toLowerCase();
+  if (target === actorEmail.trim().toLowerCase()) throw new Error("No puede cambiar su propio rol.");
+  const next = await codigoDeRol(role);
+  const users = AppDataSource.getRepository(UserEntity);
+  const user = await users.findOne({ where: { email: target } });
+  if (!user || user.active !== "Y") throw new Error("No hay un usuario con ese correo.");
+  const before = user.roleCode;
+  user.roleCode = next;
+  await users.save(user);
+  await audit({
+    user: actorEmail,
+    entity: "USERS",
+    entityId: target,
+    action: "cambiar_rol",
+    before,
+    after: next,
+  });
+  return fichaUsuario(user);
+}
+
 export async function listClients() {
   const users = await AppDataSource.getRepository(UserEntity).find();
   return (await readClients()).filter((client) => client.active).map((client) => conResponsable(client, users));
@@ -331,6 +400,78 @@ export async function confirmTransfer(clientId: string, user: string) {
     after: "pagado",
   });
   return { client, operation, already: false };
+}
+
+const SIN_TARJETA = "Cobro con tarjeta no habilitado. Puede pagar por transferencia.";
+const SIN_WEBPAY = "Cobro con Webpay no habilitado. Puede pagar por transferencia.";
+
+export async function crearCobroTarjeta(operationId: string) {
+  if (!tarjetaHabilitada()) throw new Error(SIN_TARJETA);
+  const operation = (await readOps()).find((item) => item.id === operationId);
+  if (!operation) throw new Error("No hay una solicitud para cobrar.");
+  if (operation.status === "pagado") throw new Error("Esta solicitud ya está pagada.");
+  if (!Number.isInteger(operation.amountClp) || operation.amountClp <= 0) {
+    throw new Error("El monto guardado no se puede cobrar con tarjeta.");
+  }
+  const client = await getClient(operation.clientId);
+  const web = (process.env.CORS_ORIGIN ?? "http://localhost:3000").split(",")[0]?.trim() || "http://localhost:3000";
+  const url = await crearPreferencia({
+    amountClp: operation.amountClp,
+    operationId: operation.id,
+    title: `Easy Office ${client?.folio ?? ""}`.trim(),
+    backUrl: `${web}/contratar/resultado`,
+  });
+  return { url };
+}
+
+export async function confirmarCobroTarjeta(paymentId: string) {
+  if (!tarjetaHabilitada()) throw new Error(SIN_TARJETA);
+  const pago = await consultarPago(paymentId);
+  if (pago.status !== "approved" || !pago.external_reference) {
+    return { confirmed: false, status: pago.status ?? "" };
+  }
+  const operation = (await readOps()).find((item) => item.id === pago.external_reference);
+  if (!operation || Number(pago.transaction_amount) !== operation.amountClp) {
+    return { confirmed: false, status: pago.status ?? "" };
+  }
+  const result = await confirmTransfer(operation.clientId, "mercadopago");
+  return { confirmed: true, status: "approved", client: result?.client ?? null, already: result?.already ?? false };
+}
+
+export async function crearCobroWebpay(operationId: string, returnUrl: string) {
+  if (!webpayHabilitado()) throw new Error(SIN_WEBPAY);
+  const operation = (await readOps()).find((item) => item.id === operationId);
+  if (!operation) throw new Error("No hay una solicitud para cobrar.");
+  if (operation.status === "pagado") throw new Error("Esta solicitud ya está pagada.");
+  if (!Number.isInteger(operation.amountClp) || operation.amountClp <= 0) {
+    throw new Error("El monto guardado no se puede cobrar con Webpay.");
+  }
+  if (operation.id.length > 26) throw new Error("La solicitud no se puede cobrar con Webpay.");
+  return crearTransaccion({
+    buyOrder: operation.id,
+    sessionId: operation.id,
+    amount: operation.amountClp,
+    returnUrl,
+  });
+}
+
+export async function confirmarCobroWebpay(token: string) {
+  if (!webpayHabilitado()) throw new Error(SIN_WEBPAY);
+  const pago = await confirmarTransaccion(token);
+  if (pago.status !== "AUTHORIZED" || Number(pago.response_code) !== 0 || !pago.buy_order) {
+    return { confirmed: false, status: pago.status ?? "" };
+  }
+  const operation = (await readOps()).find((item) => item.id === pago.buy_order);
+  if (!operation || Number(pago.amount) !== operation.amountClp) {
+    return { confirmed: false, status: pago.status ?? "" };
+  }
+  const result = await confirmTransfer(operation.clientId, "webpay");
+  return { confirmed: true, status: "AUTHORIZED", client: result?.client ?? null, already: result?.already ?? false };
+}
+
+export async function estadoCobroWebpay(operationId: string) {
+  const operation = (await readOps()).find((item) => item.id === operationId);
+  return { confirmed: operation?.status === "pagado" && operation.confirmedBy === "webpay" };
 }
 
 export async function deactivate(clientId: string, user: string, reason: string) {

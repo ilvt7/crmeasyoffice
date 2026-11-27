@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PRODUCT } from "@easyoffice/domain";
+import { PAYMENT_EMAIL, PRODUCT } from "@easyoffice/domain";
 import { formatClp } from "@/lib/mock/store";
 
 const services = [
@@ -11,16 +11,12 @@ const services = [
 
 const faqs = [
   {
-    q: "¿Este sitio cobra con tarjeta?",
-    a: "No. El pago es una transferencia a Banco Estado o Mercado Pago. El cliente avisa a pagos@easyoffice.cl y un ejecutivo confirma el abono.",
+    q: "¿Cómo se paga?",
+    a: `Puede pagar con una transferencia a Banco Estado, cuenta corriente 25770158951, a nombre de EASY OFFICE SpA, y avisar el abono a ${PAYMENT_EMAIL}. También puede pagar con tarjeta en Webpay o en Mercado Pago. El contrato queda pendiente hasta que el pago quede confirmado.`,
   },
   {
     q: "¿Qué se puede contratar aquí?",
     a: "En el mismo formulario se elige un servicio con precio de catálogo o un arriendo de vehículo o de estacionamiento. El CRM genera el documento que corresponde a esa elección.",
-  },
-  {
-    q: "¿Cómo entra un ejecutivo?",
-    a: "Usa Acceso CRM. Con el servidor de datos: admin@easyoffice.cl / Admin-2026 o maria.soto@easyoffice.cl / Ejecutivo-2026. Sin ese servidor, cualquier clave no vacía abre la copia local.",
   },
 ];
 

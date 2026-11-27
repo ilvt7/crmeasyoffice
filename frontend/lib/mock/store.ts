@@ -40,6 +40,7 @@ const OPS_KEY = "eo-proto-operations";
 const AUDIT_KEY = "eo-proto-audit";
 const DOCS_KEY = "eo-proto-docs";
 const SESSION_KEY = "eo-proto-session";
+const STAFF_KEY = "eo-proto-staff";
 const DRAFT_KEY = "eo-proto-hire-draft";
 const RESULT_KEY = "eo-proto-hire-result";
 
@@ -582,9 +583,51 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
 
 export type StaffUser = { email: string; name: string; role: "admin" | "ejecutivo" };
 
+function readStaff(): StaffUser[] {
+  const stored = readJson<StaffUser[] | null>(STAFF_KEY, null);
+  if (!stored?.length) return STAFF.map((person) => ({ ...person }));
+  return stored;
+}
+
 export async function loadStaff() {
   if ((await storeMode()) === "api") return api<StaffUser[]>("/api/users");
-  return STAFF.map((person) => ({ ...person }));
+  return readStaff();
+}
+
+export async function crearUsuario(input: { name: string; email: string; password: string; role: StaffUser["role"] }) {
+  if ((await storeMode()) === "api") {
+    return api<StaffUser>("/api/users", { method: "POST", body: JSON.stringify(input) });
+  }
+  const session = getSession();
+  if (!session || session.role !== "admin") throw new Error("Solo un administrador administra usuarios.");
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (!name) throw new Error("Escriba el nombre.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Escriba un correo válido.");
+  if (input.password.trim().length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+  if (input.role !== "admin" && input.role !== "ejecutivo") throw new Error("Elija un rol del sistema.");
+  const staff = readStaff();
+  if (staff.some((person) => person.email === email)) throw new Error("Ese correo ya tiene usuario.");
+  const created: StaffUser = { email, name, role: input.role };
+  writeJson(STAFF_KEY, [...staff, created]);
+  return created;
+}
+
+export async function cambiarRol(email: string, role: StaffUser["role"]) {
+  if ((await storeMode()) === "api") {
+    return api<StaffUser>("/api/users/role", { method: "POST", body: JSON.stringify({ email, role }) });
+  }
+  const session = getSession();
+  if (!session || session.role !== "admin") throw new Error("Solo un administrador administra usuarios.");
+  const target = email.trim().toLowerCase();
+  if (target === session.email.trim().toLowerCase()) throw new Error("No puede cambiar su propio rol.");
+  if (role !== "admin" && role !== "ejecutivo") throw new Error("Elija un rol del sistema.");
+  const staff = readStaff();
+  const person = staff.find((item) => item.email === target);
+  if (!person) throw new Error("No hay un usuario con ese correo.");
+  person.role = role;
+  writeJson(STAFF_KEY, staff);
+  return person;
 }
 
 export async function assignResponsable(clientId: string, email: string) {
@@ -593,7 +636,7 @@ export async function assignResponsable(clientId: string, email: string) {
   }
   const session = getSession();
   if (!session || session.role !== "admin") throw new Error("Solo un administrador puede cambiar el responsable.");
-  const elegido = STAFF.find((person) => person.email === email.trim().toLowerCase());
+  const elegido = readStaff().find((person) => person.email === email.trim().toLowerCase());
   if (!elegido) throw new Error("Elija un usuario activo del CRM.");
   const clients = readClients();
   const client = clients.find((item) => item.id === clientId);
@@ -611,6 +654,56 @@ export async function assignResponsable(clientId: string, email: string) {
     after: elegido.email,
   });
   return client;
+}
+
+const SIN_TARJETA = "Cobro con tarjeta no habilitado. Puede pagar por transferencia.";
+
+export async function tarjetaDisponible() {
+  if ((await storeMode()) !== "api") return false;
+  try {
+    const body = await api<{ enabled: boolean }>("/api/payments/card");
+    return body.enabled;
+  } catch {
+    return false;
+  }
+}
+
+export async function iniciarPagoTarjeta(operationId: string) {
+  if ((await storeMode()) !== "api") throw new Error(SIN_TARJETA);
+  return api<{ url: string }>("/api/payments/card", {
+    method: "POST",
+    body: JSON.stringify({ operationId }),
+  });
+}
+
+export async function confirmarPagoTarjeta(paymentId: string) {
+  return api<{ confirmed: boolean; status: string }>(
+    `/api/payments/card/confirm?payment_id=${encodeURIComponent(paymentId)}`,
+  );
+}
+
+const SIN_WEBPAY = "Cobro con Webpay no habilitado. Puede pagar por transferencia.";
+
+export async function webpayDisponible() {
+  if ((await storeMode()) !== "api") return false;
+  try {
+    const body = await api<{ enabled: boolean }>("/api/payments/webpay");
+    return body.enabled;
+  } catch {
+    return false;
+  }
+}
+
+export async function iniciarPagoWebpay(operationId: string) {
+  if ((await storeMode()) !== "api") throw new Error(SIN_WEBPAY);
+  return api<{ url: string; token: string }>("/api/payments/webpay", {
+    method: "POST",
+    body: JSON.stringify({ operationId }),
+  });
+}
+
+export async function estadoPagoWebpay(operationId: string) {
+  return api<{ confirmed: boolean }>(`/api/payments/webpay/status?operationId=${encodeURIComponent(operationId)}`);
 }
 
 export async function markTransferPaid(clientId: string, user: string) {
@@ -660,10 +753,11 @@ export async function loginWithPassword(email: string, password: string): Promis
     setSession(session);
     return session;
   }
+  const known = readStaff().find((person) => person.email === email.trim().toLowerCase());
   const session: Session = {
-    email,
-    name: email.split("@")[0] || "Ejecutivo",
-    role: email.includes("admin") ? "admin" : "ejecutivo",
+    email: known?.email ?? email.trim().toLowerCase(),
+    name: known?.name ?? (email.split("@")[0] || "Ejecutivo"),
+    role: known?.role ?? (email.includes("admin") ? "admin" : "ejecutivo"),
     source: "local",
   };
   setSession(session);
