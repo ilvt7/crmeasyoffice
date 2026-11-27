@@ -501,7 +501,7 @@ export async function storeMode() {
     return apiMode;
   }
   try {
-    const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(800) });
+    const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(8000) });
     apiMode = response.ok ? "api" : "local";
   } catch {
     apiMode = "local";
