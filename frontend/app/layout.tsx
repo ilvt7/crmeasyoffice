@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
-import { Montserrat, Open_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const display = Montserrat({
-  subsets: ["latin"],
+const display = localFont({
+  src: [
+    { path: "../fonts/montserrat-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/montserrat-latin-700.woff2", weight: "700", style: "normal" },
+    { path: "../fonts/montserrat-latin-800.woff2", weight: "800", style: "normal" },
+  ],
   variable: "--font-display",
-  weight: ["600", "700", "800"],
+  display: "swap",
 });
 
-const body = Open_Sans({
-  subsets: ["latin"],
+const body = localFont({
+  src: [
+    { path: "../fonts/open-sans-latin-400.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/open-sans-latin-600.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/open-sans-latin-700.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-body",
-  weight: ["400", "600", "700"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
