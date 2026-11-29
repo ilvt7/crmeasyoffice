@@ -141,11 +141,12 @@ async function audit(event: Omit<AuditEvent, "id" | "at">) {
   });
 }
 
-export async function login(email: string, password: string) {
-  const user = await AppDataSource.getRepository(UserEntity).findOne({ where: { email: email.trim().toLowerCase() } });
-  if (!user || user.active !== "Y" || !verifyPassword(password, user.passwordHash)) {
-    throw new Error("Correo o contraseña incorrectos.");
-  }
+function rolDe(code: string): "admin" | "ejecutivo" | "cliente" {
+  if (code === "admin" || code === "cliente") return code;
+  return "ejecutivo";
+}
+
+async function abrirSesion(user: { email: string; fullName: string; roleCode: string }) {
   const token = randomBytes(24).toString("hex");
   const expires = new Date(Date.now() + 1000 * 60 * 60 * 12).toISOString();
   await AppDataSource.getRepository(SessionEntity).save({
@@ -155,23 +156,36 @@ export async function login(email: string, password: string) {
     roleCode: user.roleCode,
     expiresAt: expires,
   });
-  return {
-    email: user.email,
-    name: user.fullName,
-    role: user.roleCode === "admin" ? "admin" : "ejecutivo",
-    token,
-  };
+  return { email: user.email, name: user.fullName, role: rolDe(user.roleCode), token };
+}
+
+export async function login(email: string, password: string) {
+  const normalized = email.trim().toLowerCase();
+  const user = await AppDataSource.getRepository(UserEntity).findOne({ where: { email: normalized } });
+  if (!user) throw new Error("No hay una cuenta con ese correo. Créela en Crear cuenta.");
+  if (user.active !== "Y" || !verifyPassword(password, user.passwordHash)) {
+    throw new Error("Correo o contraseña incorrectos.");
+  }
+  return abrirSesion(user);
+}
+
+export async function crearCuenta(email: string, password: string) {
+  const normalized = email.trim().toLowerCase();
+  const users = AppDataSource.getRepository(UserEntity);
+  const user = await users.findOne({ where: { email: normalized } });
+  if (user?.roleCode && user.roleCode !== "cliente") throw new Error("Ese correo pertenece al equipo. Use otro correo.");
+  if (user) throw new Error("Ese correo ya tiene cuenta.");
+  const contratos = await contratosPropios(normalized);
+  if (contratos.length === 0) throw new Error("No hay contratos con ese correo.");
+  const cuenta = await asegurarCliente(normalized, contratos[0].legalName, password);
+  return abrirSesion(cuenta);
 }
 
 export async function userFromToken(token?: string) {
   if (!token) return null;
   const session = await AppDataSource.getRepository(SessionEntity).findOne({ where: { token } });
   if (!session || session.expiresAt < new Date().toISOString()) return null;
-  return {
-    email: session.email,
-    name: session.fullName,
-    role: session.roleCode === "admin" ? ("admin" as const) : ("ejecutivo" as const),
-  };
+  return { email: session.email, name: session.fullName, role: rolDe(session.roleCode) };
 }
 
 async function usuariosActivos() {
@@ -187,25 +201,25 @@ function conResponsable(client: Client, users: { email: string; fullName: string
 
 export async function listUsers() {
   const users = await usuariosActivos();
-  return users.map((user) => ({
-    email: user.email,
-    name: user.fullName,
-    role: user.roleCode === "admin" ? ("admin" as const) : ("ejecutivo" as const),
-  }));
+  return users
+    .filter((user) => user.roleCode === "admin" || user.roleCode === "ejecutivo" || user.roleCode === "cliente")
+    .map((user) => fichaUsuario(user));
 }
 
 async function codigoDeRol(role: string) {
   const code = role.trim().toLowerCase();
   const row = await AppDataSource.getRepository(RoleEntity).findOne({ where: { code } });
-  if (!row || (row.code !== "admin" && row.code !== "ejecutivo")) throw new Error("Elija un rol del sistema.");
-  return row.code as "admin" | "ejecutivo";
+  if (!row || (row.code !== "admin" && row.code !== "ejecutivo" && row.code !== "cliente")) {
+    throw new Error("Elija un rol del sistema.");
+  }
+  return row.code as "admin" | "ejecutivo" | "cliente";
 }
 
 function fichaUsuario(user: { email: string; fullName: string; roleCode: string }) {
   return {
     email: user.email,
     name: user.fullName,
-    role: user.roleCode === "admin" ? ("admin" as const) : ("ejecutivo" as const),
+    role: rolDe(user.roleCode),
   };
 }
 
@@ -273,7 +287,63 @@ export async function getClient(id: string) {
   return conResponsable(client, users);
 }
 
-export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm"; owner: string; reference: string }) {
+async function asegurarCliente(email: string, name: string, password: string) {
+  const normalized = email.trim().toLowerCase();
+  if (password.trim().length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+  const roles = AppDataSource.getRepository(RoleEntity);
+  if (!(await roles.findOne({ where: { code: "cliente" } }))) {
+    await roles.save({ id: "cliente", code: "cliente", name: "Cliente" });
+  }
+  const users = AppDataSource.getRepository(UserEntity);
+  const existing = await users.findOne({ where: { email: normalized } });
+  if (existing) {
+    if (existing.roleCode !== "cliente") throw new Error("Ese correo pertenece al equipo. Use otro correo.");
+    if (existing.active !== "Y" || !verifyPassword(password, existing.passwordHash)) {
+      throw new Error("La contraseña no coincide con la cuenta de ese correo.");
+    }
+    return existing;
+  }
+  return users.save({
+    email: normalized,
+    fullName: name.trim() || normalized,
+    roleCode: "cliente",
+    passwordHash: hashPassword(password),
+    active: "Y",
+  });
+}
+
+function mismoCorreo(left: string, right: string) {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+export async function contratosPropios(email: string) {
+  const users = await AppDataSource.getRepository(UserEntity).find();
+  return (await readClients())
+    .filter((client) => client.active && mismoCorreo(client.email, email))
+    .map((client) => conResponsable(client, users));
+}
+
+export async function contratoPropio(email: string, id: string) {
+  return (await contratosPropios(email)).find((client) => client.id === id) ?? null;
+}
+
+export async function documentosPropios(email: string, clientId: string) {
+  const client = await contratoPropio(email, clientId);
+  if (!client) return [];
+  return listDocuments(clientId);
+}
+
+export async function operacionPropia(email: string, clientId: string) {
+  const client = await contratoPropio(email, clientId);
+  if (!client) return null;
+  const ops = (await readOps()).filter((item) => item.clientId === clientId);
+  return ops.find((item) => item.status === "pendiente_pago") ?? ops[0] ?? null;
+}
+
+export async function enroll(
+  input: Enrolamiento,
+  meta: { origin: "web" | "crm"; owner: string; reference: string },
+) {
   const clients = await readClients();
   const ops = await readOps();
   const existing = clients.find((client) => sameRut(client.rut, input.rut));
@@ -342,13 +412,20 @@ export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm";
   if (!paid) client.status = "pendiente_pago";
   await saveClient(client);
   const users = await AppDataSource.getRepository(UserEntity).find();
-  return { client: conResponsable(client, users), created, conflicts, operation };
+  return {
+    client: conResponsable(client, users),
+    created,
+    conflicts,
+    operation,
+  };
 }
 
-export async function assignOwner(clientId: string, email: string, actor: { email: string; role: "admin" | "ejecutivo" }) {
+export async function assignOwner(clientId: string, email: string, actor: { email: string; role: "admin" | "ejecutivo" | "cliente" }) {
   if (actor.role !== "admin") throw new Error("Solo un administrador puede cambiar el responsable.");
   const elegido = (await usuariosActivos()).find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
-  if (!elegido) throw new Error("Elija un usuario activo del CRM.");
+  if (!elegido || (elegido.roleCode !== "admin" && elegido.roleCode !== "ejecutivo")) {
+    throw new Error("Elija un usuario activo del CRM.");
+  }
   const client = (await readClients()).find((item) => item.id === clientId);
   if (!client) return null;
   const antes = client.owner;
@@ -554,7 +631,33 @@ export async function listDocuments(clientId: string) {
   return rows.map((row) => JSON.parse(row.payload) as StoredDocument);
 }
 
+const SIN_PAGO = "El documento con firma electrónica se entrega después de confirmar el pago.";
+
+async function exigirPago(clientId: string) {
+  const client = await getClient(clientId);
+  if (!client || client.status === "pendiente_pago") throw new Error(SIN_PAGO);
+}
+
+export async function entregaDocumento(query: { operationId: string; folio: string; rut: string }) {
+  const ops = await readOps();
+  const clients = await readClients();
+  if (query.operationId) {
+    const operation = ops.find((item) => item.id === query.operationId);
+    const client = operation ? clients.find((item) => item.id === operation.clientId) : undefined;
+    if (!operation || operation.status !== "pagado" || !client || client.status === "pendiente_pago") return { confirmed: false };
+    return { confirmed: true, client };
+  }
+  const folio = query.folio.trim();
+  const rut = query.rut.trim();
+  if (!folio || !rut) return { confirmed: false };
+  const client = clients.find((item) => item.folio === folio && sameRut(item.rut, rut));
+  const paid = client ? ops.some((item) => item.clientId === client.id && item.status === "pagado") : false;
+  if (!client || !paid || client.status === "pendiente_pago") return { confirmed: false };
+  return { confirmed: true, client };
+}
+
 export async function saveDocument(doc: StoredDocument) {
+  await exigirPago(doc.clientId);
   await AppDataSource.getRepository(DocumentEntity).save({
     id: doc.id,
     clientId: doc.clientId,
@@ -576,6 +679,7 @@ export async function setDocumentStatus(id: string, status: StoredDocument["stat
   const repo = AppDataSource.getRepository(DocumentEntity);
   const row = await repo.findOne({ where: { id } });
   if (!row) return null;
+  await exigirPago(row.clientId);
   const doc = JSON.parse(row.payload) as StoredDocument;
   const before = doc.status;
   if (before === status) return doc;

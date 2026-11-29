@@ -1,5 +1,6 @@
 import { userFromToken } from "../crm";
 import { bearer, send, type HttpContext } from "../http/context";
+import { handleAccount } from "./account";
 import { handleAuth } from "./auth";
 import { handleClients, handlePublicClients } from "./clients";
 import { handleDocuments } from "./documents";
@@ -19,6 +20,11 @@ export async function dispatch(ctx: HttpContext) {
   const user = await userFromToken(bearer(ctx.req));
   if (!user) {
     send(ctx.req, ctx.res, 401, { error: "Sesión requerida." });
+    return;
+  }
+  if (await handleAccount(ctx, user)) return;
+  if (user.role === "cliente") {
+    send(ctx.req, ctx.res, 403, { error: "Esta sesión solo ve sus contratos." });
     return;
   }
   if (await handleClients(ctx, user)) return;

@@ -97,15 +97,19 @@ export default function RevisarPage() {
     ...detalle,
   ];
 
+  async function registrar() {
+    return enroll(draft!, {
+      origin: "web",
+      owner: "",
+      reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
+    });
+  }
+
   async function confirm() {
     setError("");
     setTarjeta("");
     try {
-      const result = await enroll(draft!, {
-        origin: "web",
-        owner: "",
-        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
-      });
+      const result = await registrar();
       saveHireResult(result);
       router.push("/contratar/resultado");
     } catch (cause) {
@@ -121,11 +125,7 @@ export default function RevisarPage() {
         setTarjeta("Cobro con tarjeta no habilitado. Puede pagar por transferencia.");
         return;
       }
-      const result = await enroll(draft!, {
-        origin: "web",
-        owner: "",
-        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
-      });
+      const result = await registrar();
       saveHireResult(result);
       const pago = await iniciarPagoTarjeta(result.operation.id);
       window.location.href = pago.url;
@@ -142,11 +142,7 @@ export default function RevisarPage() {
         setTarjeta("Cobro con Webpay no habilitado. Puede pagar por transferencia.");
         return;
       }
-      const result = await enroll(draft!, {
-        origin: "web",
-        owner: "",
-        reference: `web:${draft!.rut}:${draft!.fechaInicio}`,
-      });
+      const result = await registrar();
       saveHireResult(result);
       const pago = await iniciarPagoWebpay(result.operation.id);
       const form = document.createElement("form");

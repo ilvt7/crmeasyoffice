@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { confirmarCobroTarjeta, crearCobroTarjeta, confirmarCobroWebpay, crearCobroWebpay, estadoCobroWebpay } from "../crm";
+import { confirmarCobroTarjeta, crearCobroTarjeta, confirmarCobroWebpay, crearCobroWebpay, entregaDocumento, estadoCobroWebpay } from "../crm";
 import { readBody, send, type HttpContext } from "../http/context";
 import { tarjetaHabilitada } from "../mercadopago";
 import { webpayHabilitado } from "../webpay";
@@ -34,8 +34,8 @@ async function readForm(req: IncomingMessage) {
 export async function handlePayments({ req, res, url }: HttpContext) {
   const path = url.pathname;
 
-  if (req.method === "POST" && path === "/api/payments/webpay/return") {
-    const form = await readForm(req);
+  if ((req.method === "GET" || req.method === "POST") && path === "/api/payments/webpay/return") {
+    const form = req.method === "POST" ? await readForm(req) : url.searchParams;
     const tokenWs = form.get("token_ws") ?? "";
     const anulado = form.get("TBK_TOKEN") ?? "";
     if (tokenWs && !anulado && webpayHabilitado()) {
@@ -62,6 +62,15 @@ export async function handlePayments({ req, res, url }: HttpContext) {
     const body = await readBody(req);
     const cobro = await crearCobroWebpay(String(body.operationId ?? ""), `${origenApi(req)}/api/payments/webpay/return`);
     send(req, res, 200, cobro);
+    return true;
+  }
+
+  if (req.method === "GET" && path === "/api/payments/entrega") {
+    send(req, res, 200, await entregaDocumento({
+      operationId: url.searchParams.get("operationId") ?? "",
+      folio: url.searchParams.get("folio") ?? "",
+      rut: url.searchParams.get("rut") ?? "",
+    }));
     return true;
   }
 

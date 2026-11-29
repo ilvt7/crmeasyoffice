@@ -15,7 +15,7 @@ export default function LoginPage() {
     <SiteChrome>
       <div className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-3xl font-extrabold">Acceso CRM</h1>
-        <p className="mt-2 text-sm text-muted">Ingreso para el equipo de Easy Office.</p>
+        <p className="mt-2 text-sm text-muted">Ingreso para el equipo de Easy Office. La cuenta del cliente entra en Mis contratos.</p>
         <form
           className="mt-8 grid gap-4"
           onSubmit={(e) => {
@@ -25,7 +25,7 @@ export default function LoginPage() {
               return;
             }
             void loginWithPassword(email, password)
-              .then(() => router.push("/crm"))
+              .then((session) => router.push(session.role === "cliente" ? "/cuenta" : "/crm"))
               .catch((cause: unknown) => {
                 setError(cause instanceof Error ? cause.message : "No se pudo entrar.");
               });

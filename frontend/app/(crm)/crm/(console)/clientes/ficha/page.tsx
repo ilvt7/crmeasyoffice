@@ -84,7 +84,7 @@ function FichaInner() {
             Responsable
             <select className="field mt-1" value={responsable} onChange={(event) => setResponsable(event.target.value)}>
               <option value="">Sin asignar</option>
-              {staff.map((person) => (
+              {staff.filter((person) => person.role !== "cliente").map((person) => (
                 <option key={person.email} value={person.email}>
                   {person.name}
                 </option>

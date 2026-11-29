@@ -10,6 +10,7 @@ import {
   type ServiceLine,
 } from "@easyoffice/domain";
 import { formatClp } from "../mock/store";
+import { exigirPago } from "./pago";
 import { addPage, createPdf, pdfSafe, writeLines } from "./pdf";
 import type { PDFDocument, PDFFont, PDFPage } from "pdf-lib";
 
@@ -74,6 +75,7 @@ function parrafo(
 }
 
 export async function contratoServiciosPdf(client: Client) {
+  exigirPago(client);
   const { doc, font, bold } = await createPdf();
   let page = addPage(doc);
   page.drawText(pdfSafe("CONTRATO DE SERVICIOS EASY OFFICE"), { x: 48, y: 800, size: 14, font: bold });
@@ -128,7 +130,7 @@ export async function contratoServiciosPdf(client: Client) {
         const vence = (catalogByName(line.name)?.vigenciaMeses ?? 0) > 0 && fin ? ` Vence el ${fechaLarga(fin)}.` : "";
         return `${index + 1}. ${nombreLegible(line.name)}. ${precio}, más IVA. Ciclo ${line.cycle || "no informado"}. ${vigenciaTexto(line.name)}${vence} ${line.description || ""}`.trim();
       }),
-      `El pago se hace por adelantado, dentro de las 24 horas previas al inicio de cada período, mediante ${banco.detail}. EL CLIENTE avisa cada pago a ${PAYMENT_EMAIL}. El comprobante sirve de recibo. EASY OFFICE emite la factura dentro de 3 días corridos desde que recibe el pago. Puede limitar, negar o suspender los servicios, y poner término al contrato, mientras exista una deuda, no se renueve el instrumento o EL CLIENTE no cumpla este contrato. Esta solicitud no queda vigente hasta que un ejecutivo confirma la transferencia.`,
+      `El pago se hace por adelantado, dentro de las 24 horas previas al inicio de cada período, mediante ${banco.detail}. EL CLIENTE avisa cada pago a ${PAYMENT_EMAIL}. El comprobante sirve de recibo. EASY OFFICE emite la factura dentro de 3 días corridos desde que recibe el pago. Puede limitar, negar o suspender los servicios, y poner término al contrato, mientras exista una deuda, no se renueve el instrumento o EL CLIENTE no cumpla este contrato. El pago de esta solicitud ya está confirmado. Por eso se entrega este documento con firma electrónica.`,
     ].join("\n"),
     y,
   ));

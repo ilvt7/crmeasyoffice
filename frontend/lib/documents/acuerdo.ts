@@ -1,4 +1,5 @@
 import type { AcuerdoInput, Client } from "@easyoffice/domain";
+import { exigirPago } from "./pago";
 import { addPage, createPdf, writeLines } from "./pdf";
 
 export function emptyAcuerdo(client: Client): AcuerdoInput {

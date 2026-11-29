@@ -15,10 +15,11 @@ export function CrmChrome({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (session === null) router.replace("/crm/login");
+    if (session?.role === "cliente") router.replace("/cuenta");
+    else if (session === null) router.replace("/crm/login");
   }, [session, router]);
 
-  if (session === undefined || session === null) {
+  if (session === undefined || session === null || session.role === "cliente") {
     return (
       <div className="site-public flex min-h-screen items-center justify-center bg-soft text-muted">
         Cargando…

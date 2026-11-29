@@ -525,8 +525,11 @@ export function EnrolamientoForm({
           <Field label="Celular (8 o 9 dígitos)" value={form.phone} error={errors.phone} onChange={(v) => set("phone", v)} />
         </div>
         {form.kind === "empresa" ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Fecha escritura / estatuto" type="date" value={form.fechaEscritura} onChange={(v) => set("fechaEscritura", v)} />
+          <div className="grid gap-3 md:grid-cols-2 md:items-end">
+            <div>
+              <p className="text-sm font-semibold">Fecha escritura / estatuto</p>
+              <p className="mt-1 text-lg tracking-tight">{formatFecha(localToday())}</p>
+            </div>
             <Field label="Sitio / notaría" value={form.sitioNotaria} onChange={(v) => set("sitioNotaria", v)} />
           </div>
         ) : null}

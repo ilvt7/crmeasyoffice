@@ -79,7 +79,8 @@ export function pinEmision(input: Enrolamiento): Enrolamiento {
     input.incluyeVehiculo && /^[1-9]\d*$/.test(plazo)
       ? { ...vehiculo, fechaTermino: addMonths(fechaInicio, Number(plazo)) }
       : vehiculo;
-  const next = { ...input, fechaInicio, vehiculo: conTermino };
+  const fechaEscritura = input.kind === "persona_natural" ? "" : fechaInicio;
+  const next = { ...input, fechaInicio, fechaEscritura, vehiculo: conTermino };
   if (!next.incluyeServicio) return next;
   const meses = (next.services ?? []).reduce(
     (max, line) => Math.max(max, catalogByName(line.name)?.vigenciaMeses ?? 0),

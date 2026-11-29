@@ -9,7 +9,7 @@ export type HttpContext = {
 export type SessionUser = {
   email: string;
   name: string;
-  role: "admin" | "ejecutivo";
+  role: "admin" | "ejecutivo" | "cliente";
 };
 
 const allowedOrigins = () =>

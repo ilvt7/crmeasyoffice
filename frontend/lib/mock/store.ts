@@ -43,6 +43,7 @@ const SESSION_KEY = "eo-proto-session";
 const STAFF_KEY = "eo-proto-staff";
 const DRAFT_KEY = "eo-proto-hire-draft";
 const RESULT_KEY = "eo-proto-hire-result";
+const CLIENT_USERS_KEY = "eo-proto-client-users";
 
 export type Session = SessionUser;
 
@@ -226,7 +227,7 @@ export function addClient(partial: Omit<Client, "id" | "folio">) {
 export function submitEnrolamiento(
   input: Enrolamiento,
   meta: { origin: "web" | "crm"; owner: string; reference: string },
-): HireResult {
+): HireResult & { session?: Session } {
   const clients = readClients();
   const ops = readOps();
   const existing = clients.find((c) => sameRut(c.rut, input.rut));
@@ -355,7 +356,15 @@ export function deactivateClient(clientId: string, user: string, reason: string)
   return client;
 }
 
+const SIN_PAGO = "El documento con firma electrónica se entrega después de confirmar el pago.";
+
+function exigirPagoLocal(clientId: string) {
+  const client = getClient(clientId);
+  if (!client || client.status === "pendiente_pago") throw new Error(SIN_PAGO);
+}
+
 export function saveDocument(doc: StoredDocument) {
+  exigirPagoLocal(doc.clientId);
   const rows = readJson<StoredDocument[]>(DOCS_KEY, []);
   rows.unshift(doc);
   writeJson(DOCS_KEY, rows);
@@ -374,6 +383,7 @@ export function setDocumentStatus(id: string, status: StoredDocument["status"], 
   const rows = readJson<StoredDocument[]>(DOCS_KEY, []);
   const doc = rows.find((row) => row.id === id);
   if (!doc) return null;
+  exigirPagoLocal(doc.clientId);
   const before = doc.status;
   if (before === status) return doc;
   doc.status = status;
@@ -519,6 +529,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+  if (response.status === 401 && path !== "/api/login") {
+    clearSession();
+    if (typeof window !== "undefined") {
+      window.location.assign(path.startsWith("/api/account") ? "/cuenta/login" : "/crm/login");
+      return new Promise(() => {});
+    }
+  }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || "No se pudo completar la operación.");
@@ -574,14 +591,95 @@ export async function loadDocuments(clientId: string) {
   return getDocuments(clientId);
 }
 
-export async function enroll(input: Enrolamiento, meta: { origin: "web" | "crm"; owner: string; reference: string }) {
+export async function enroll(
+  input: Enrolamiento,
+  meta: { origin: "web" | "crm"; owner: string; reference: string },
+) {
   if ((await storeMode()) === "api") {
-    return api<HireResult>("/api/clients", { method: "POST", body: JSON.stringify({ input, meta }) });
+    const result = await api<HireResult & { session?: Session }>("/api/clients", {
+      method: "POST",
+      body: JSON.stringify({ input, meta }),
+    });
+    if (result.session) setSession({ ...result.session, source: "api" });
+    return result;
   }
-  return submitEnrolamiento(input, meta);
+  const result = submitEnrolamiento(input, meta);
+  if (result.session) setSession(result.session);
+  return result;
 }
 
-export type StaffUser = { email: string; name: string; role: "admin" | "ejecutivo" };
+type CuentaCliente = { email: string; name: string; password: string };
+
+function readClientUsers() {
+  return readJson<CuentaCliente[]>(CLIENT_USERS_KEY, []);
+}
+
+function asegurarClienteLocal(email: string, name: string, password: string): Session {
+  const normalized = email.trim().toLowerCase();
+  if (password.trim().length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
+  if (readStaff().some((person) => person.email === normalized)) {
+    throw new Error("Ese correo pertenece al equipo. Use otro correo.");
+  }
+  const users = readClientUsers();
+  const existing = users.find((user) => user.email === normalized);
+  if (existing) {
+    if (existing.password !== password) throw new Error("La contraseña no coincide con la cuenta de ese correo.");
+    return { email: existing.email, name: existing.name, role: "cliente", source: "local" };
+  }
+  const created = { email: normalized, name: name.trim() || normalized, password };
+  writeJson(CLIENT_USERS_KEY, [...users, created]);
+  return { email: created.email, name: created.name, role: "cliente", source: "local" };
+}
+
+function contratosLocales(email: string) {
+  return getAllClients().filter(
+    (client) => client.active && client.email.trim().toLowerCase() === email.trim().toLowerCase(),
+  );
+}
+
+export async function loadOwnClients() {
+  const session = getSession();
+  if (!session || session.role !== "cliente") throw new Error("Sesión requerida.");
+  if ((await storeMode()) === "api") {
+    const rows = await api<Client[]>("/api/account/clients");
+    return rows.map((row) => hydrateClient(row));
+  }
+  return contratosLocales(session.email);
+}
+
+export async function loadOwnClient(id: string) {
+  const session = getSession();
+  if (!session || session.role !== "cliente") throw new Error("Sesión requerida.");
+  if ((await storeMode()) === "api") return hydrateClient(await api<Client>(`/api/account/clients/${encodeURIComponent(id)}`));
+  const client = contratosLocales(session.email).find((item) => item.id === id);
+  if (!client) throw new Error("No hay un contrato con ese correo.");
+  return client;
+}
+
+export async function loadOwnDocuments(clientId: string) {
+  const session = getSession();
+  if (!session || session.role !== "cliente") throw new Error("Sesión requerida.");
+  if ((await storeMode()) === "api") {
+    return api<StoredDocument[]>(`/api/account/documents?clientId=${encodeURIComponent(clientId)}`);
+  }
+  if (!contratosLocales(session.email).some((client) => client.id === clientId)) return [];
+  return getDocuments(clientId);
+}
+
+export async function loadOwnOperation(clientId: string) {
+  const session = getSession();
+  if (!session || session.role !== "cliente") throw new Error("Sesión requerida.");
+  if ((await storeMode()) === "api") return api<Operation>(`/api/account/operation?clientId=${encodeURIComponent(clientId)}`);
+  if (!contratosLocales(session.email).some((client) => client.id === clientId)) {
+    throw new Error("No hay un cobro para este contrato.");
+  }
+  const ops = getOperations().filter((item) => item.clientId === clientId);
+  const operation = ops.find((item) => item.status === "pendiente_pago") ?? ops[0];
+  if (!operation) throw new Error("No hay un cobro para este contrato.");
+  return operation;
+}
+
+export type StaffUser = { email: string; name: string; role: "admin" | "ejecutivo" | "cliente" };
 
 function readStaff(): StaffUser[] {
   const stored = readJson<StaffUser[] | null>(STAFF_KEY, null);
@@ -591,7 +689,8 @@ function readStaff(): StaffUser[] {
 
 export async function loadStaff() {
   if ((await storeMode()) === "api") return api<StaffUser[]>("/api/users");
-  return readStaff();
+  const cuentas = readClientUsers().map((user) => ({ email: user.email, name: user.name, role: "cliente" as const }));
+  return [...readStaff(), ...cuentas];
 }
 
 export async function crearUsuario(input: { name: string; email: string; password: string; role: StaffUser["role"] }) {
@@ -605,9 +704,18 @@ export async function crearUsuario(input: { name: string; email: string; passwor
   if (!name) throw new Error("Escriba el nombre.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Escriba un correo válido.");
   if (input.password.trim().length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres.");
-  if (input.role !== "admin" && input.role !== "ejecutivo") throw new Error("Elija un rol del sistema.");
+  if (input.role !== "admin" && input.role !== "ejecutivo" && input.role !== "cliente") {
+    throw new Error("Elija un rol del sistema.");
+  }
   const staff = readStaff();
-  if (staff.some((person) => person.email === email)) throw new Error("Ese correo ya tiene usuario.");
+  const cuentas = readClientUsers();
+  if (staff.some((person) => person.email === email) || cuentas.some((user) => user.email === email)) {
+    throw new Error("Ese correo ya tiene usuario.");
+  }
+  if (input.role === "cliente") {
+    writeJson(CLIENT_USERS_KEY, [...cuentas, { email, name, password: input.password }]);
+    return { email, name, role: "cliente" as const };
+  }
   const created: StaffUser = { email, name, role: input.role };
   writeJson(STAFF_KEY, [...staff, created]);
   return created;
@@ -621,13 +729,23 @@ export async function cambiarRol(email: string, role: StaffUser["role"]) {
   if (!session || session.role !== "admin") throw new Error("Solo un administrador administra usuarios.");
   const target = email.trim().toLowerCase();
   if (target === session.email.trim().toLowerCase()) throw new Error("No puede cambiar su propio rol.");
-  if (role !== "admin" && role !== "ejecutivo") throw new Error("Elija un rol del sistema.");
+  if (role !== "admin" && role !== "ejecutivo" && role !== "cliente") throw new Error("Elija un rol del sistema.");
   const staff = readStaff();
+  const cuentas = readClientUsers();
   const person = staff.find((item) => item.email === target);
-  if (!person) throw new Error("No hay un usuario con ese correo.");
-  person.role = role;
-  writeJson(STAFF_KEY, staff);
-  return person;
+  const cuenta = cuentas.find((item) => item.email === target);
+  if (!person && !cuenta) throw new Error("No hay un usuario con ese correo.");
+  if (role === "cliente") {
+    if (!cuenta) {
+      writeJson(CLIENT_USERS_KEY, [...cuentas, { email: target, name: person?.name || target, password: "" }]);
+      writeJson(STAFF_KEY, staff.filter((item) => item.email !== target));
+    }
+    return { email: target, name: cuenta?.name || person?.name || target, role: "cliente" as const };
+  }
+  const next: StaffUser = { email: target, name: cuenta?.name || person?.name || target, role };
+  writeJson(STAFF_KEY, [...staff.filter((item) => item.email !== target), next]);
+  writeJson(CLIENT_USERS_KEY, cuentas.filter((item) => item.email !== target));
+  return next;
 }
 
 export async function assignResponsable(clientId: string, email: string) {
@@ -706,6 +824,32 @@ export async function estadoPagoWebpay(operationId: string) {
   return api<{ confirmed: boolean }>(`/api/payments/webpay/status?operationId=${encodeURIComponent(operationId)}`);
 }
 
+export async function consultarEntrega(query: { operationId?: string; folio?: string; rut?: string }) {
+  if ((await storeMode()) === "api") {
+    const params = new URLSearchParams();
+    if (query.operationId) params.set("operationId", query.operationId);
+    if (query.folio) params.set("folio", query.folio);
+    if (query.rut) params.set("rut", query.rut);
+    const body = await api<{ confirmed: boolean; client?: Client }>(`/api/payments/entrega?${params}`);
+    return { confirmed: body.confirmed, client: body.client ? hydrateClient(body.client) : undefined };
+  }
+  const ops = getOperations();
+  const clients = getAllClients();
+  if (query.operationId) {
+    const operation = ops.find((item) => item.id === query.operationId);
+    const client = operation ? clients.find((item) => item.id === operation.clientId) : undefined;
+    if (!operation || operation.status !== "pagado" || !client || client.status === "pendiente_pago") return { confirmed: false };
+    return { confirmed: true, client };
+  }
+  const folio = query.folio?.trim() ?? "";
+  const rut = query.rut?.trim() ?? "";
+  if (!folio || !rut) return { confirmed: false };
+  const client = clients.find((item) => item.folio === folio && sameRut(item.rut, rut));
+  const paid = client ? ops.some((item) => item.clientId === client.id && item.status === "pagado") : false;
+  if (!client || !paid || client.status === "pendiente_pago") return { confirmed: false };
+  return { confirmed: true, client };
+}
+
 export async function markTransferPaid(clientId: string, user: string) {
   if ((await storeMode()) === "api") {
     return api<{ client: Client; operation: Operation; already: boolean }>(`/api/clients/${clientId}/confirm-payment`, {
@@ -753,13 +897,58 @@ export async function loginWithPassword(email: string, password: string): Promis
     setSession(session);
     return session;
   }
-  const known = readStaff().find((person) => person.email === email.trim().toLowerCase());
+  const normalized = email.trim().toLowerCase();
+  const known = readStaff().find((person) => person.email === normalized);
+  if (known) {
+    const session: Session = {
+      email: known.email,
+      name: known.name,
+      role: known.role,
+      source: "local",
+    };
+    setSession(session);
+    return session;
+  }
+  const cuenta = readClientUsers().find((user) => user.email === normalized);
+  if (cuenta) {
+    if (cuenta.password !== password) throw new Error("Correo o contraseña incorrectos.");
+    const session: Session = { email: cuenta.email, name: cuenta.name, role: "cliente", source: "local" };
+    setSession(session);
+    return session;
+  }
+  if (contratosLocales(normalized).length > 0) {
+    throw new Error("No hay una cuenta con ese correo. Créela en Crear cuenta.");
+  }
   const session: Session = {
-    email: known?.email ?? email.trim().toLowerCase(),
-    name: known?.name ?? (email.split("@")[0] || "Ejecutivo"),
-    role: known?.role ?? (email.includes("admin") ? "admin" : "ejecutivo"),
+    email: email.trim().toLowerCase(),
+    name: email.split("@")[0] || "Ejecutivo",
+    role: email.includes("admin") ? "admin" : "ejecutivo",
     source: "local",
   };
+  setSession(session);
+  return session;
+}
+
+export async function crearCuenta(email: string, password: string): Promise<Session> {
+  if ((await storeMode()) === "api") {
+    const user = await api<Session>("/api/cuenta", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    const session = { ...user, source: "api" as const };
+    setSession(session);
+    return session;
+  }
+  const normalized = email.trim().toLowerCase();
+  if (readStaff().some((person) => person.email === normalized)) {
+    throw new Error("Ese correo pertenece al equipo. Use otro correo.");
+  }
+  if (readClientUsers().some((user) => user.email === normalized)) {
+    throw new Error("Ese correo ya tiene cuenta.");
+  }
+  const contratos = contratosLocales(normalized);
+  if (contratos.length === 0) throw new Error("No hay contratos con ese correo.");
+  const session = asegurarClienteLocal(normalized, contratos[0].legalName, password);
   setSession(session);
   return session;
 }

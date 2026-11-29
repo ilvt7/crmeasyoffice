@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { cambiarRol, crearUsuario, getSession, loadStaff, type Session, type StaffUser } from "@/lib/mock/store";
 
 function etiquetaRol(role: StaffUser["role"]) {
-  return role === "admin" ? "Administrador" : "Usuario común";
+  if (role === "admin") return "Administrador";
+  if (role === "cliente") return "Usuario";
+  return "Usuario común";
 }
 
 export default function UsuariosPage() {
@@ -13,7 +15,7 @@ export default function UsuariosPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<StaffUser["role"]>("ejecutivo");
+  const [role, setRole] = useState<StaffUser["role"]>("cliente");
   const [roles, setRoles] = useState<Record<string, StaffUser["role"]>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -44,7 +46,8 @@ export default function UsuariosPage() {
     <div>
       <h1 className="text-3xl font-extrabold">Usuarios</h1>
       <p className="text-sm text-muted">
-        El administrador y el usuario común quedan con su rol en la base. El cliente que contrata no entra al CRM.
+        Cree la cuenta de usuario para que entre al CRM y vea su perfil y su historial de contratos. El administrador y el
+        usuario común ven el CRM del equipo.
       </p>
       <form
         className="mt-6 grid gap-3 border border-line bg-white p-5 sm:grid-cols-2"
@@ -59,7 +62,7 @@ export default function UsuariosPage() {
               setName("");
               setEmail("");
               setPassword("");
-              setRole("ejecutivo");
+              setRole("cliente");
               setNotice("Usuario creado.");
             })
             .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "No se pudo crear el usuario."));
@@ -80,6 +83,7 @@ export default function UsuariosPage() {
         <label className="text-sm font-semibold">
           Rol
           <select className="field mt-1" value={role} onChange={(event) => setRole(event.target.value as StaffUser["role"])}>
+            <option value="cliente">Usuario</option>
             <option value="ejecutivo">Usuario común</option>
             <option value="admin">Administrador</option>
           </select>
@@ -126,6 +130,7 @@ export default function UsuariosPage() {
                       setRoles((current) => ({ ...current, [person.email]: event.target.value as StaffUser["role"] }))
                     }
                   >
+                    <option value="cliente">Usuario</option>
                     <option value="ejecutivo">Usuario común</option>
                     <option value="admin">Administrador</option>
                   </select>

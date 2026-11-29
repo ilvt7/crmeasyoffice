@@ -1,7 +1,9 @@
 import { addMonths, contratacionLabel, reglasDe, type Client } from "@easyoffice/domain";
+import { exigirPago } from "./pago";
 import { addPage, createPdf, writeLines } from "./pdf";
 
 export async function arriendoPdf(client: Client, tipo: "arriendo_vehiculo" | "arriendo_estacionamiento") {
+  exigirPago(client);
   const vehiculo = client.arriendo?.vehiculo;
   const estacionamiento = client.arriendo?.estacionamiento;
   if (tipo === "arriendo_vehiculo" && !vehiculo) throw new Error("Esta ficha no tiene arriendo de vehículo.");

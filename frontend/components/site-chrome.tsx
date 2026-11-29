@@ -47,6 +47,12 @@ export function SiteHeader() {
           <Link href="/contratar/domicilio-tributario" className="text-[#21b55a]">
             Contratar
           </Link>
+          <Link href="/cuenta" className="hover:text-[#21b55a]">
+            Mis contratos
+          </Link>
+          <Link href="/cuenta/crear" className="hover:text-[#21b55a]">
+            Crear cuenta
+          </Link>
           <Link href="/crm/login" className="btn-accent !px-4 !py-2">
             Acceso CRM
           </Link>
@@ -79,6 +85,16 @@ export function SiteFooter() {
             <li>
               <Link href="/contratar/domicilio-tributario" className="hover:text-[#21b55a]">
                 Contratar
+              </Link>
+            </li>
+            <li>
+              <Link href="/cuenta" className="hover:text-[#21b55a]">
+                Mis contratos
+              </Link>
+            </li>
+            <li>
+              <Link href="/cuenta/crear" className="hover:text-[#21b55a]">
+                Crear cuenta
               </Link>
             </li>
           </ul>

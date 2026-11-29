@@ -5,6 +5,7 @@ import { emptyAcuerdo, acuerdoPdf } from "@/lib/documents/acuerdo";
 import { arriendoPdf, downloadPdf } from "@/lib/documents/arriendo";
 import { contratoServiciosPdf } from "@/lib/documents/contrato";
 import { contratacionLabel, reglasDe, type AcuerdoInput, type Client, type StoredDocument } from "@easyoffice/domain";
+import { DOCUMENTO_PENDIENTE } from "@/lib/documents/pago";
 import { advanceSignature, persistDocument } from "@/lib/mock/store";
 
 export function FichaDocumentos({
@@ -20,6 +21,7 @@ export function FichaDocumentos({
 }) {
   const [acuerdo, setAcuerdo] = useState<AcuerdoInput>(() => emptyAcuerdo(client));
   const [error, setError] = useState("");
+  const pagado = client.status !== "pendiente_pago";
   const esServicio = client.services.some((line) => line.name);
   const vehiculo = client.arriendo?.vehiculo;
   const estacionamiento = client.arriendo?.estacionamiento;
@@ -48,9 +50,11 @@ export function FichaDocumentos({
     <section className="mt-8 border border-line bg-white p-6">
       <h2 className="text-lg font-bold">Documentos</h2>
       <p className="mt-1 text-sm text-muted">
-        Cada documento usa solo lo que esta ficha tiene contratado. La firma avanzada es un adaptador de prueba.
+        {pagado
+          ? "Cada documento usa solo lo que esta ficha tiene contratado. La firma avanzada es un adaptador de prueba."
+          : DOCUMENTO_PENDIENTE}
       </p>
-      {esServicio ? (
+      {pagado && esServicio ? (
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
@@ -92,7 +96,7 @@ export function FichaDocumentos({
           </button>
         </div>
       ) : null}
-      {vehiculo ? (
+      {pagado && vehiculo ? (
         <button
           type="button"
           className="btn-accent mt-4"
@@ -116,7 +120,7 @@ export function FichaDocumentos({
           Generar arriendo de vehículo
         </button>
       ) : null}
-      {estacionamiento ? (
+      {pagado && estacionamiento ? (
         <button
           type="button"
           className="btn-accent mt-4 ml-3"
@@ -160,7 +164,7 @@ export function FichaDocumentos({
         </ul>
       ) : null}
 
-      {esServicio ? (
+      {pagado && esServicio ? (
         <div className="mt-6 grid gap-3 border border-line p-4">
           <h3 className="font-bold">Acuerdo de accionistas</h3>
           <input className="field" value={acuerdo.accionistas} placeholder="Accionistas" onChange={(e) => setAcuerdo({ ...acuerdo, accionistas: e.target.value })} />
@@ -233,7 +237,7 @@ export function FichaDocumentos({
             <span>
               {doc.title} · {doc.status.replaceAll("_", " ")}
             </span>
-            {doc.status === "generado" || doc.status === "en_firma" ? (
+            {pagado && (doc.status === "generado" || doc.status === "en_firma") ? (
               <button
                 type="button"
                 className="text-sm font-bold text-accent"

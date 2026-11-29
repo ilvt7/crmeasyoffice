@@ -140,12 +140,16 @@ export async function seedIfEmpty() {
     await roles.save([
       { id: "admin", code: "admin", name: "Administrador" },
       { id: "ejecutivo", code: "ejecutivo", name: "Usuario común" },
+      { id: "cliente", code: "cliente", name: "Cliente" },
     ]);
   }
   const ejecutivo = await roles.findOne({ where: { code: "ejecutivo" } });
   if (ejecutivo?.name === "Ejecutivo") {
     ejecutivo.name = "Usuario común";
     await roles.save(ejecutivo);
+  }
+  if (!(await roles.findOne({ where: { code: "cliente" } }))) {
+    await roles.save({ id: "cliente", code: "cliente", name: "Cliente" });
   }
   const users = AppDataSource.getRepository(UserEntity);
   for (const user of USERS) {

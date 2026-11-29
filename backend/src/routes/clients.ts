@@ -24,13 +24,22 @@ export async function handlePublicClients({ req, res, url }: HttpContext) {
   let owner = "";
   if (origin === "crm") {
     const session = await userFromToken(bearer(req));
-    if (!session) {
+    if (!session || session.role === "cliente") {
       send(req, res, 401, { error: "Sesión requerida." });
       return true;
     }
     owner = session.email;
   }
-  send(req, res, 200, await enroll(body.input as Enrolamiento, { origin, owner, reference: String(meta?.reference ?? "") }));
+  send(
+    req,
+    res,
+    200,
+    await enroll(body.input as Enrolamiento, {
+      origin,
+      owner,
+      reference: String(meta?.reference ?? ""),
+    }),
+  );
   return true;
 }
 
