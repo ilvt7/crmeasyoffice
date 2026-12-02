@@ -28,6 +28,7 @@ import { AppDataSource } from "./db/data-source";
 import { AuditEntity, ClientEntity, DetalleVentaEntity, DocumentEntity, RoleEntity, SessionEntity, UserEntity, VentaEntity } from "./db/entities";
 import type { DetalleVentaRow, VentaRow } from "./db/entities";
 import { hashPassword, verifyPassword } from "./db/passwords";
+import { sitioPublico } from "./http/context";
 import { correoConfigurado, enviarCorreo } from "./mail";
 import { consultarRut, RutError } from "./rut-sii";
 
@@ -491,12 +492,13 @@ export async function crearCobroTarjeta(operationId: string) {
     throw new Error("El monto guardado no se puede cobrar con tarjeta.");
   }
   const client = await getClient(operation.clientId);
-  const web = (process.env.CORS_ORIGIN ?? "http://localhost:3000").split(",")[0]?.trim() || "http://localhost:3000";
+  const vuelta = `${sitioPublico()}/contratar/resultado`;
   const url = await crearPreferencia({
     amountClp: operation.amountClp,
     operationId: operation.id,
     title: `Easy Office ${client?.folio ?? ""}`.trim(),
-    backUrl: `${web}/contratar/resultado`,
+    backUrl: vuelta,
+    failureUrl: `${vuelta}?medio=mercadopago&estado=rechazado`,
   });
   return { url };
 }

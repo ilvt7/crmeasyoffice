@@ -18,6 +18,21 @@ const allowedOrigins = () =>
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+function sinBarra(url: string) {
+  return url.replace(/\/$/, "");
+}
+
+/** URL a la que vuelve el navegador tras el pago. En Netlify `URL` es el sitio publicado. */
+export function sitioPublico() {
+  const explicita = process.env.SITE_URL?.trim();
+  if (explicita) return sinBarra(explicita);
+  const netlify = process.env.URL?.trim();
+  if (netlify) return sinBarra(netlify);
+  const https = allowedOrigins().find((origin) => origin.startsWith("https://"));
+  if (https) return sinBarra(https);
+  return "http://localhost:3000";
+}
+
 export function applyCors(req: IncomingMessage, res: ServerResponse) {
   const origin = req.headers.origin;
   if (typeof origin !== "string" || !allowedOrigins().includes(origin)) return;

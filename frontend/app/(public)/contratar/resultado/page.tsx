@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useState, type FormEvent } from "react";
 import { bankById, PAYMENT_EMAIL, type Client, type HireResult } from "@easyoffice/domain";
 import { arriendoPdf, downloadPdf } from "@/lib/documents/arriendo";
 import { contratoServiciosPdf } from "@/lib/documents/contrato";
@@ -17,6 +17,20 @@ export default function ResultadoPage() {
   const [consulta, setConsulta] = useState("");
   const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
+  const [rechazo, setRechazo] = useState(false);
+  const [medioCobro, setMedioCobro] = useState<"webpay" | "mercadopago" | "">("");
+
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const medio = params.get("medio") === "mercadopago" ? "mercadopago" : params.get("medio") === "webpay" ? "webpay" : "";
+    const rechazoUrl =
+      params.get("estado") === "rechazado" ||
+      params.get("status") === "rejected" ||
+      params.get("collection_status") === "rejected";
+    if (!rechazoUrl) return;
+    setRechazo(true);
+    setMedioCobro(medio || "webpay");
+  }, []);
 
   useEffect(() => {
     const hire = getHireResult();
@@ -25,14 +39,26 @@ export default function ResultadoPage() {
     setRut(hire?.client.rut ?? "");
     clearDraft();
     const params = new URLSearchParams(window.location.search);
+    const medio = params.get("medio") === "mercadopago" ? "mercadopago" : params.get("medio") === "webpay" ? "webpay" : "";
+    const rechazoUrl =
+      params.get("estado") === "rechazado" ||
+      params.get("status") === "rejected" ||
+      params.get("collection_status") === "rejected";
+    if (rechazoUrl) {
+      setRechazo(true);
+      setMedioCobro(medio || "webpay");
+    }
     const paymentId = params.get("payment_id");
     if (paymentId) {
       void confirmarPagoTarjeta(paymentId)
         .then(async (pago) => {
           if (!pago.confirmed || !hire?.operation.id) {
+            setRechazo(true);
+            setMedioCobro("mercadopago");
             setTarjeta("pending");
             return;
           }
+          setRechazo(false);
           const entrega = await consultarEntrega({ operationId: hire.operation.id });
           setTarjeta("mercadopago");
           if (entrega.confirmed && entrega.client) setEntregado(entrega.client);
@@ -40,13 +66,16 @@ export default function ResultadoPage() {
         .catch(() => setTarjeta("pending"));
       return;
     }
-    if (params.get("medio") !== "webpay" || !hire?.operation.id) return;
+    if (medio !== "webpay" || !hire?.operation.id) return;
     void estadoPagoWebpay(hire.operation.id)
       .then(async (pago) => {
         if (!pago.confirmed || !hire.operation.id) {
+          setRechazo(true);
+          setMedioCobro("webpay");
           setTarjeta("pending");
           return;
         }
+        setRechazo(false);
         const entrega = await consultarEntrega({ operationId: hire.operation.id });
         setTarjeta("webpay");
         if (entrega.confirmed && entrega.client) setEntregado(entrega.client);
@@ -58,6 +87,9 @@ export default function ResultadoPage() {
   const conTarjeta = tarjeta === "webpay" || tarjeta === "mercadopago";
   const listo = conTarjeta || Boolean(entregado);
   const conServicio = Boolean(entregado?.services.some((line) => line.name));
+  const cobroRechazado = rechazo && !listo;
+  const pasarela = medioCobro === "mercadopago" ? "Mercado Pago" : "Webpay";
+  const folioVisible = result?.client.folio || entregado?.folio || "";
 
   async function descargar(kind: "contrato" | "vehiculo" | "estacionamiento") {
     if (!entregado) return;
@@ -135,23 +167,40 @@ export default function ResultadoPage() {
   return (
     <div className="mx-auto max-w-xl px-4 py-20 text-center">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">
-        {conTarjeta ? "Pago con tarjeta aprobado" : entregado ? "Pago confirmado" : "Transferencia pendiente"}
+        {cobroRechazado ? "Cobro no autorizado" : conTarjeta ? "Pago con tarjeta aprobado" : entregado ? "Pago confirmado" : "Transferencia pendiente"}
       </p>
-      <h1 className="mt-3 text-4xl font-extrabold">{listo ? "Pago confirmado" : "Solicitud registrada"}</h1>
-      <p className="mt-4 text-muted">
-        {result
-          ? `Folio ${result.client.folio}. ${result.created ? "Se creó la ficha." : "El RUT ya tenía ficha y no se duplicó."}`
-          : entregado
-            ? `Folio ${entregado.folio}.`
-            : "La ficha quedó pendiente de pago."}{" "}
-        {entregado
-          ? "El pago está confirmado. Ya puede descargar el documento con firma electrónica."
-          : tarjeta === "webpay"
-            ? "Webpay autorizó el pago con tarjeta. Ya puede descargar el documento con firma electrónica."
-            : tarjeta === "mercadopago"
-              ? "Mercado Pago aprobó el pago con tarjeta. Ya puede descargar el documento con firma electrónica."
-              : `Transfiera a ${bank.label} y envíe el comprobante a ${PAYMENT_EMAIL}. El documento con firma electrónica se entrega cuando un ejecutivo confirma el abono.`}
-      </p>
+      <h1 className="mt-3 text-4xl font-extrabold">
+        {cobroRechazado ? "Pago rechazado" : listo ? "Pago confirmado" : "Solicitud registrada"}
+      </h1>
+      {cobroRechazado ? (
+        <div className="mt-6 border border-line bg-soft px-6 py-5 text-left">
+          <p className="text-base text-navy">
+            {pasarela} no autorizó la transacción. No se realizó ningún cargo a la tarjeta.
+            {folioVisible ? ` La solicitud ${folioVisible} sigue pendiente.` : " La solicitud sigue pendiente de pago."}
+          </p>
+          <p className="mt-3 text-sm text-muted">
+            El servicio se activa solo cuando el pago queda confirmado. Puede intentar el cobro otra vez.
+          </p>
+          <p className="mt-3 text-sm text-navy">
+            {`${bank.detail.charAt(0).toUpperCase()}${bank.detail.slice(1)}.`} Envíe el comprobante a {PAYMENT_EMAIL}.
+          </p>
+        </div>
+      ) : (
+        <p className="mt-4 text-muted">
+          {result
+            ? `Folio ${result.client.folio}. ${result.created ? "Se creó la ficha." : "El RUT ya tenía ficha y no se duplicó."}`
+            : entregado
+              ? `Folio ${entregado.folio}.`
+              : "La ficha quedó pendiente de pago."}{" "}
+          {entregado
+            ? "El pago está confirmado. Ya puede descargar el documento con firma electrónica."
+            : tarjeta === "webpay"
+              ? "Webpay autorizó el pago con tarjeta. Ya puede descargar el documento con firma electrónica."
+              : tarjeta === "mercadopago"
+                ? "Mercado Pago aprobó el pago con tarjeta. Ya puede descargar el documento con firma electrónica."
+                : `Transfiera a ${bank.label} y envíe el comprobante a ${PAYMENT_EMAIL}. El documento con firma electrónica se entrega cuando un ejecutivo confirma el abono.`}
+        </p>
+      )}
       {result?.conflicts.length ? (
         <ul className="mt-6 space-y-2 text-left text-sm text-muted">
           {result.conflicts.map((item) => (
@@ -159,7 +208,7 @@ export default function ResultadoPage() {
           ))}
         </ul>
       ) : null}
-      {listo ? null : <p className="mt-4 text-sm text-muted">{bank.detail}</p>}
+      {listo || cobroRechazado ? null : <p className="mt-4 text-sm text-muted">{bank.detail}</p>}
       {entregado ? (
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {conServicio ? (
@@ -184,14 +233,18 @@ export default function ResultadoPage() {
           {result?.operation.id ? (
             <div className="flex flex-wrap gap-3">
               <button type="button" className="btn-accent" onClick={() => void payWebpay()}>
-                Pagar con Webpay
+                {cobroRechazado ? "Reintentar con Webpay" : "Pagar con Webpay"}
               </button>
               <button type="button" className="border border-navy px-5 py-3 text-sm font-bold" onClick={() => void payCard()}>
-                Pagar con Mercado Pago
+                {cobroRechazado ? "Reintentar con Mercado Pago" : "Pagar con Mercado Pago"}
               </button>
             </div>
           ) : null}
-          <p className="text-sm text-muted">Cuando el abono esté confirmado, consulte con el folio y el RUT para descargar el documento.</p>
+          <p className="text-sm text-muted">
+            {cobroRechazado
+              ? "Si el nuevo intento no se completa, la transferencia sigue disponible. Consulte con el folio y el RUT cuando el abono esté confirmado."
+              : "Cuando el abono esté confirmado, consulte con el folio y el RUT para descargar el documento."}
+          </p>
           <label className="text-sm font-semibold">
             Folio
             <input className="field mt-1" value={folio} onChange={(event) => setFolio(event.target.value)} required />

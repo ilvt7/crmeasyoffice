@@ -35,6 +35,7 @@ export async function crearPreferencia(input: {
   operationId: string;
   title: string;
   backUrl: string;
+  failureUrl?: string;
 }) {
   const preference = await mercadoPago("/checkout/preferences", {
     method: "POST",
@@ -51,7 +52,7 @@ export async function crearPreferencia(input: {
       back_urls: {
         success: input.backUrl,
         pending: input.backUrl,
-        failure: input.backUrl,
+        failure: input.failureUrl ?? input.backUrl,
       },
       auto_return: "approved",
     }),

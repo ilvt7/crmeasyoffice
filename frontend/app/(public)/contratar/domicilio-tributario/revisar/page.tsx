@@ -89,7 +89,7 @@ export default function RevisarPage() {
     [emitido.kind === "persona_natural" ? "Nombre" : "Razón social", emitido.legalName],
     ["RUT", emitido.rut],
     ...(emitido.kind === "empresa" ? ([["Representante", emitido.representanteLegal || "-"]] as [string, string][]) : []),
-    ["Mail", emitido.email],
+    ["Email", emitido.email],
     ["Celular", emitido.phone],
     ["Fecha de emisión", emitido.fechaInicio],
     ["Vigencia de servicios", emitido.incluyeServicio ? emitido.duracion : "-"],

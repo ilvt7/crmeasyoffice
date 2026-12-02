@@ -72,6 +72,7 @@ export function EnrolamientoForm({
   const [avisoVehiculo, setAvisoVehiculo] = useState("");
   const [avisoRut, setAvisoRut] = useState("");
   const [rutRechazado, setRutRechazado] = useState("");
+  const [giroAyuda, setGiroAyuda] = useState(false);
   const patentesConsultadas = useRef(new Set<string>());
   const rutsConsultados = useRef(new Map<string, { razonSocial: string; nombreOculto: boolean; inicioActividades: boolean }>());
   const branch = BRANCHES.find((item) => item.id === form.sucursalId);
@@ -84,6 +85,15 @@ export function EnrolamientoForm({
 
   function set<K extends keyof Enrolamiento>(key: K, value: Enrolamiento[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function setSucursal(sucursalId: string) {
+    const sede = BRANCHES.find((item) => item.id === sucursalId);
+    setForm((current) => ({
+      ...current,
+      sucursalId,
+      regionRepresentante: sede?.region ?? current.regionRepresentante,
+    }));
   }
 
   function textoDeFicha(
@@ -266,7 +276,10 @@ export function EnrolamientoForm({
       className={web ? "grid gap-6 [&_.field]:rounded-lg" : "grid gap-4"}
       onSubmit={(event) => {
         event.preventDefault();
-        const payload = pinEmision(form);
+        const payload = pinEmision({
+          ...form,
+          regionRepresentante: branch?.region ?? form.regionRepresentante,
+        });
         const next = validateEnrolamiento(payload, mode);
         if (rutRechazado) next.rut = rutRechazado;
         setErrors(next);
@@ -322,7 +335,7 @@ export function EnrolamientoForm({
         <h2 className={heading}>Sucursal y vigencia</h2>
         <label className="text-sm font-semibold">
           Sucursal
-          <select className="field mt-1" value={form.sucursalId} onChange={(e) => set("sucursalId", e.target.value)}>
+          <select className="field mt-1" value={form.sucursalId} onChange={(e) => setSucursal(e.target.value)}>
             {BRANCHES.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -515,13 +528,76 @@ export function EnrolamientoForm({
           />
           <Field
             label={form.kind === "persona_natural" ? "Región" : "Región representante"}
-            value={form.regionRepresentante}
-            onChange={(v) => set("regionRepresentante", v)}
+            value={branch?.region ?? form.regionRepresentante}
+            readOnly
+            onChange={() => undefined}
           />
         </div>
-        <Field label="Giro principal" value={form.giro} onChange={(v) => set("giro", v)} />
+        <div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="giro-principal" className="text-sm font-semibold">
+              Giro principal
+            </label>
+            <button
+              type="button"
+              className="inline-flex text-[#ffc107] hover:text-[#e0a800]"
+              aria-label="Qué es el giro principal"
+              onClick={() => setGiroAyuda(true)}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M8 4a.905.905 0 0 0-.9.995l.35 3.507a.552.552 0 0 0 1.1 0l.35-3.507A.905.905 0 0 0 8 4m.002 6a1 1 0 1 0 0 2 1 1 0 0 0 0-2" />
+              </svg>
+            </button>
+          </div>
+          <input
+            id="giro-principal"
+            className="field mt-1"
+            value={form.giro}
+            onChange={(event) => set("giro", event.target.value)}
+          />
+        </div>
+        {giroAyuda ? (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            onClick={() => setGiroAyuda(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="giro-ayuda-titulo"
+              className="w-full max-w-md overflow-hidden rounded-lg border border-black/20 bg-white text-left shadow-[0_0.5rem_1rem_rgba(0,0,0,0.15)]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-[#dee2e6] px-4 py-3">
+                <h2 id="giro-ayuda-titulo" className="text-base font-semibold tracking-normal text-[#212529]">
+                  Giro principal
+                </h2>
+                <button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded text-2xl leading-none text-black/50 hover:bg-black/5 hover:text-black"
+                  aria-label="Cerrar"
+                  onClick={() => setGiroAyuda(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="px-4 py-4 text-[0.95rem] leading-relaxed text-[#212529]">
+                la actividad central o que genera mayores ingresos para una persona o empresa
+              </p>
+              <div className="flex justify-end border-t border-[#dee2e6] bg-[#f8f9fa] px-4 py-3">
+                <button
+                  type="button"
+                  className="rounded border border-[#6c757d] bg-white px-3 py-1.5 text-sm font-normal text-[#6c757d] hover:bg-[#6c757d] hover:text-white"
+                  onClick={() => setGiroAyuda(false)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Mail" value={form.email} error={errors.email} onChange={(v) => set("email", v)} />
+          <Field label="Email" value={form.email} error={errors.email} onChange={(v) => set("email", v)} />
           <Field label="Celular (8 o 9 dígitos)" value={form.phone} error={errors.phone} onChange={(v) => set("phone", v)} />
         </div>
         {form.kind === "empresa" ? (
@@ -696,7 +772,7 @@ function Field({
     <label className="text-sm font-semibold">
       {label}
       <input
-        className="field mt-1"
+        className={`field mt-1${readOnly ? " cursor-default bg-soft text-muted" : ""}`}
         type={type}
         required={required}
         readOnly={readOnly}

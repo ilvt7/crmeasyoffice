@@ -1,15 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { confirmarCobroTarjeta, crearCobroTarjeta, confirmarCobroWebpay, crearCobroWebpay, entregaDocumento, estadoCobroWebpay } from "../crm";
-import { readBody, send, type HttpContext } from "../http/context";
+import { readBody, send, sitioPublico, type HttpContext } from "../http/context";
 import { tarjetaHabilitada } from "../mercadopago";
 import { webpayHabilitado } from "../webpay";
 
 const SIN_TARJETA = "Cobro con tarjeta no habilitado. Puede pagar por transferencia.";
 const SIN_WEBPAY = "Cobro con Webpay no habilitado. Puede pagar por transferencia.";
-
-function sitio() {
-  return (process.env.CORS_ORIGIN ?? "http://localhost:3000").split(",")[0]?.trim() || "http://localhost:3000";
-}
 
 function origenApi(req: IncomingMessage) {
   const forwarded = req.headers["x-forwarded-proto"];
@@ -38,14 +34,16 @@ export async function handlePayments({ req, res, url }: HttpContext) {
     const form = req.method === "POST" ? await readForm(req) : url.searchParams;
     const tokenWs = form.get("token_ws") ?? "";
     const anulado = form.get("TBK_TOKEN") ?? "";
+    let estado = "rechazado";
     if (tokenWs && !anulado && webpayHabilitado()) {
       try {
-        await confirmarCobroWebpay(tokenWs);
+        const pago = await confirmarCobroWebpay(tokenWs);
+        if (pago.confirmed) estado = "aprobado";
       } catch {
-        // La ficha sigue pendiente y el cliente vuelve al resultado.
+        estado = "rechazado";
       }
     }
-    redirect(res, `${sitio()}/contratar/resultado?medio=webpay`);
+    redirect(res, `${sitioPublico()}/contratar/resultado?medio=webpay&estado=${estado}`);
     return true;
   }
 
