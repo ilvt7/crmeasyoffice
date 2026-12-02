@@ -6,7 +6,7 @@ import { bankById, PAYMENT_EMAIL, type Client, type HireResult } from "@easyoffi
 import { arriendoPdf, downloadPdf } from "@/lib/documents/arriendo";
 import { contratoServiciosPdf } from "@/lib/documents/contrato";
 import { DOCUMENTO_PENDIENTE } from "@/lib/documents/pago";
-import { clearDraft, confirmarPagoTarjeta, consultarEntrega, estadoPagoWebpay, getHireResult, iniciarPagoTarjeta, iniciarPagoWebpay, tarjetaDisponible, webpayDisponible } from "@/lib/mock/store";
+import { clearDraft, confirmarPagoTarjeta, consultarEntrega, cuentaDelContrato, estadoPagoWebpay, getHireResult, iniciarPagoTarjeta, iniciarPagoWebpay, tarjetaDisponible, webpayDisponible } from "@/lib/mock/store";
 
 export default function ResultadoPage() {
   const [result, setResult] = useState<HireResult | null>(null);
@@ -19,6 +19,7 @@ export default function ResultadoPage() {
   const [error, setError] = useState("");
   const [rechazo, setRechazo] = useState(false);
   const [medioCobro, setMedioCobro] = useState<"webpay" | "mercadopago" | "">("");
+  const [conCuenta, setConCuenta] = useState(false);
 
   useLayoutEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -35,6 +36,7 @@ export default function ResultadoPage() {
   useEffect(() => {
     const hire = getHireResult();
     setResult(hire);
+    setConCuenta(cuentaDelContrato(hire?.client.email ?? ""));
     setFolio(hire?.client.folio ?? "");
     setRut(hire?.client.rut ?? "");
     clearDraft();
@@ -106,8 +108,15 @@ export default function ResultadoPage() {
     }
   }
 
+  function faltaCuenta() {
+    if (cuentaDelContrato(result?.client.email ?? "")) return false;
+    setConCuenta(false);
+    setError("Debe entrar con el correo del contrato antes de pagar.");
+    return true;
+  }
+
   async function payWebpay() {
-    if (!result?.operation.id) return;
+    if (!result?.operation.id || faltaCuenta()) return;
     setError("");
     setAviso("");
     try {
@@ -132,7 +141,7 @@ export default function ResultadoPage() {
   }
 
   async function payCard() {
-    if (!result?.operation.id) return;
+    if (!result?.operation.id || faltaCuenta()) return;
     setError("");
     setAviso("");
     try {
@@ -230,7 +239,19 @@ export default function ResultadoPage() {
       ) : null}
       {listo ? null : (
         <form className="mx-auto mt-8 grid max-w-md gap-3 text-left" onSubmit={(event) => void buscar(event)}>
-          {result?.operation.id ? (
+          {result?.operation.id && !conCuenta ? (
+            <p>
+              Para pagar debe tener una cuenta con el correo del contrato.{" "}
+              <Link href={`/cuenta/crear?next=${encodeURIComponent("/contratar/resultado")}&email=${encodeURIComponent(result.client.email ?? "")}`} className="font-semibold text-accent">
+                Crear cuenta
+              </Link>
+              {" · "}
+              <Link href={`/cuenta/login?next=${encodeURIComponent("/contratar/resultado")}&email=${encodeURIComponent(result.client.email ?? "")}`} className="font-semibold text-accent">
+                Entrar
+              </Link>
+            </p>
+          ) : null}
+          {result?.operation.id && conCuenta ? (
             <div className="flex flex-wrap gap-3">
               <button type="button" className="btn-accent" onClick={() => void payWebpay()}>
                 {cobroRechazado ? "Reintentar con Webpay" : "Pagar con Webpay"}
@@ -247,7 +268,7 @@ export default function ResultadoPage() {
           </p>
           <label className="text-sm font-semibold">
             Folio
-            <input className="field mt-1" value={folio} onChange={(event) => setFolio(event.target.value)} required />
+            <input className="field mt-1 cursor-default bg-soft text-muted" value={folio} readOnly required />
           </label>
           <label className="text-sm font-semibold">
             RUT

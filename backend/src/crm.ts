@@ -177,8 +177,8 @@ export async function crearCuenta(email: string, password: string) {
   if (user?.roleCode && user.roleCode !== "cliente") throw new Error("Ese correo pertenece al equipo. Use otro correo.");
   if (user) throw new Error("Ese correo ya tiene cuenta.");
   const contratos = await contratosPropios(normalized);
-  if (contratos.length === 0) throw new Error("No hay contratos con ese correo.");
-  const cuenta = await asegurarCliente(normalized, contratos[0].legalName, password);
+  const nombre = contratos[0]?.legalName || normalized.split("@")[0] || normalized;
+  const cuenta = await asegurarCliente(normalized, nombre, password);
   return abrirSesion(cuenta);
 }
 
@@ -482,6 +482,13 @@ export async function confirmTransfer(clientId: string, user: string) {
 
 const SIN_TARJETA = "Cobro con tarjeta no habilitado. Puede pagar por transferencia.";
 const SIN_WEBPAY = "Cobro con Webpay no habilitado. Puede pagar por transferencia.";
+
+export async function cobroDelCliente(operationId: string, email: string) {
+  const operation = (await readOps()).find((item) => item.id === operationId);
+  if (!operation) return false;
+  const client = await getClient(operation.clientId);
+  return Boolean(client && client.email.trim().toLowerCase() === email.trim().toLowerCase());
+}
 
 export async function crearCobroTarjeta(operationId: string) {
   if (!tarjetaHabilitada()) throw new Error(SIN_TARJETA);

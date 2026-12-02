@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getSession, type Session } from "@/lib/mock/store";
+import { getSession, regresoContratar, type Session } from "@/lib/mock/store";
 
 export default function CuentaLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -17,7 +17,7 @@ export default function CuentaLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (session === undefined) return;
     if (login) {
-      if (session?.role === "cliente") router.replace("/cuenta");
+      if (session?.role === "cliente") router.replace(regresoContratar(new URLSearchParams(window.location.search).get("next")) || "/cuenta");
       else if (session) router.replace("/crm");
       return;
     }

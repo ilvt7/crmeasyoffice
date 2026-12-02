@@ -17,6 +17,7 @@ import {
   type Enrolamiento,
 } from "@easyoffice/domain";
 import {
+  cuentaDelContrato,
   enroll,
   formatClp,
   getDraft,
@@ -32,9 +33,12 @@ export default function RevisarPage() {
   const [draft, setDraft] = useState<Enrolamiento | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [tarjeta, setTarjeta] = useState("");
+  const [conCuenta, setConCuenta] = useState(false);
 
   useEffect(() => {
-    setDraft(getDraft());
+    const pendiente = getDraft();
+    setDraft(pendiente);
+    setConCuenta(cuentaDelContrato(pendiente?.email ?? ""));
   }, []);
 
   if (draft === undefined) return <p className="p-16 text-center text-muted">Cargando…</p>;
@@ -176,6 +180,25 @@ export default function RevisarPage() {
           </div>
         ))}
       </dl>
+      {conCuenta ? null : (
+        <div className="mt-6 border border-line bg-soft px-4 py-4 text-sm">
+          <p>Para pagar debe tener una cuenta con el correo del contrato.</p>
+          <p className="mt-3 flex flex-wrap gap-4">
+            <Link
+              href={`/cuenta/crear?next=${encodeURIComponent("/contratar/domicilio-tributario/revisar")}&email=${encodeURIComponent(emitido.email)}`}
+              className="font-semibold text-accent"
+            >
+              Crear cuenta
+            </Link>
+            <Link
+              href={`/cuenta/login?next=${encodeURIComponent("/contratar/domicilio-tributario/revisar")}&email=${encodeURIComponent(emitido.email)}`}
+              className="font-semibold text-accent"
+            >
+              Entrar
+            </Link>
+          </p>
+        </div>
+      )}
       {error ? <p className="mt-4 text-sm text-accent">{error}</p> : null}
       {tarjeta ? <p className="mt-4 text-sm text-muted">{tarjeta}</p> : null}
       <div className="mt-8 flex flex-wrap gap-4">

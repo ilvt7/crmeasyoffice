@@ -30,6 +30,14 @@ export async function handlePublicClients({ req, res, url }: HttpContext) {
     }
     owner = session.email;
   }
+  if (origin === "web") {
+    const session = await userFromToken(bearer(req));
+    const email = String((body.input as Enrolamiento | undefined)?.email ?? "").trim().toLowerCase();
+    if (!session || session.role !== "cliente" || session.email.trim().toLowerCase() !== email) {
+      send(req, res, 401, { error: "Debe entrar con el correo del contrato antes de pagar." });
+      return true;
+    }
+  }
   send(
     req,
     res,

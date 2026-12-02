@@ -415,6 +415,17 @@ export function salesTotal() {
     .reduce((sum, op) => sum + op.amountClp, 0);
 }
 
+export function cuentaDelContrato(email: string) {
+  const session = getSession();
+  if (!session || session.role !== "cliente") return false;
+  return session.email.trim().toLowerCase() === email.trim().toLowerCase();
+}
+
+export function regresoContratar(value: string | null) {
+  if (!value || !value.startsWith("/contratar/") || value.includes("..") || value.includes("\\")) return "";
+  return value;
+}
+
 export function getSession(): Session | null {
   if (!canUseStorage()) return null;
   const raw = localStorage.getItem(SESSION_KEY);
@@ -595,6 +606,9 @@ export async function enroll(
   input: Enrolamiento,
   meta: { origin: "web" | "crm"; owner: string; reference: string },
 ) {
+  if (meta.origin === "web" && !cuentaDelContrato(input.email)) {
+    throw new Error("Debe entrar con el correo del contrato antes de pagar.");
+  }
   if ((await storeMode()) === "api") {
     const result = await api<HireResult & { session?: Session }>("/api/clients", {
       method: "POST",
@@ -947,8 +961,7 @@ export async function crearCuenta(email: string, password: string): Promise<Sess
     throw new Error("Ese correo ya tiene cuenta.");
   }
   const contratos = contratosLocales(normalized);
-  if (contratos.length === 0) throw new Error("No hay contratos con ese correo.");
-  const session = asegurarClienteLocal(normalized, contratos[0].legalName, password);
+  const session = asegurarClienteLocal(normalized, contratos[0]?.legalName || normalized.split("@")[0] || normalized, password);
   setSession(session);
   return session;
 }

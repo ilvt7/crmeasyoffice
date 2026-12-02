@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { crearCuenta } from "@/lib/mock/store";
+import { useEffect, useState } from "react";
+import { crearCuenta, regresoContratar } from "@/lib/mock/store";
 
 export default function CrearCuentaPage() {
   const router = useRouter();
@@ -11,6 +11,14 @@ export default function CrearCuentaPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
+  const [next, setNext] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNext(regresoContratar(params.get("next")));
+    const correo = params.get("email") ?? "";
+    if (correo && correo !== "undefined") setEmail(correo);
+  }, []);
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
@@ -36,7 +44,7 @@ export default function CrearCuentaPage() {
             return;
           }
           void crearCuenta(email, password)
-            .then((session) => router.push(session.role === "cliente" ? "/cuenta" : "/crm"))
+            .then((session) => router.push(session.role === "cliente" ? next || "/cuenta" : "/crm"))
             .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "No se pudo crear la cuenta."));
         }}
       >
@@ -59,7 +67,7 @@ export default function CrearCuentaPage() {
       </form>
       <p className="mt-6 text-sm">
         ¿Ya tiene cuenta?{" "}
-        <Link href="/cuenta/login" className="font-semibold text-accent">
+        <Link href={next ? `/cuenta/login?next=${encodeURIComponent(next)}&email=${encodeURIComponent(email)}` : "/cuenta/login"} className="font-semibold text-accent">
           Entrar
         </Link>
       </p>

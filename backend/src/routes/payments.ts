@@ -1,11 +1,18 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { confirmarCobroTarjeta, crearCobroTarjeta, confirmarCobroWebpay, crearCobroWebpay, entregaDocumento, estadoCobroWebpay } from "../crm";
-import { readBody, send, sitioPublico, type HttpContext } from "../http/context";
+import { cobroDelCliente, confirmarCobroTarjeta, crearCobroTarjeta, confirmarCobroWebpay, crearCobroWebpay, entregaDocumento, estadoCobroWebpay, userFromToken } from "../crm";
+import { bearer, readBody, send, sitioPublico, type HttpContext } from "../http/context";
 import { tarjetaHabilitada } from "../mercadopago";
 import { webpayHabilitado } from "../webpay";
 
 const SIN_TARJETA = "Cobro con tarjeta no habilitado. Puede pagar por transferencia.";
 const SIN_WEBPAY = "Cobro con Webpay no habilitado. Puede pagar por transferencia.";
+const SIN_CUENTA = "Debe entrar con el correo del contrato antes de pagar.";
+
+async function clienteDelCobro(req: IncomingMessage, operationId: string) {
+  const user = await userFromToken(bearer(req));
+  if (!user || user.role !== "cliente") return false;
+  return cobroDelCliente(operationId, user.email);
+}
 
 function origenApi(req: IncomingMessage) {
   const forwarded = req.headers["x-forwarded-proto"];
@@ -58,7 +65,12 @@ export async function handlePayments({ req, res, url }: HttpContext) {
       return true;
     }
     const body = await readBody(req);
-    const cobro = await crearCobroWebpay(String(body.operationId ?? ""), `${origenApi(req)}/api/payments/webpay/return`);
+    const operationId = String(body.operationId ?? "");
+    if (!(await clienteDelCobro(req, operationId))) {
+      send(req, res, 401, { error: SIN_CUENTA });
+      return true;
+    }
+    const cobro = await crearCobroWebpay(operationId, `${origenApi(req)}/api/payments/webpay/return`);
     send(req, res, 200, cobro);
     return true;
   }
@@ -88,7 +100,12 @@ export async function handlePayments({ req, res, url }: HttpContext) {
       return true;
     }
     const body = await readBody(req);
-    send(req, res, 200, await crearCobroTarjeta(String(body.operationId ?? "")));
+    const operationId = String(body.operationId ?? "");
+    if (!(await clienteDelCobro(req, operationId))) {
+      send(req, res, 401, { error: SIN_CUENTA });
+      return true;
+    }
+    send(req, res, 200, await crearCobroTarjeta(operationId));
     return true;
   }
 
